@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Github-Utils",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Orange recent timestamps in repository trees and tag popovers in commit history on GitHub.",
   "content_scripts": [
     {

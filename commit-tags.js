@@ -32,6 +32,67 @@
       : null;
   }
 
+  function getRowCommitHash(row, repository) {
+    return getCommitHash(
+      row.getAttribute("data-commit-link") ??
+        row.querySelector('a[href*="/commit/"]')?.getAttribute("href"),
+      repository,
+    );
+  }
+
+  function getOldestCommitDate(payload, hashes) {
+    const groups = payload?.commitsRefRoute?.commitGroups;
+    if (!Array.isArray(groups)) return null;
+    const dates = new Map();
+    for (const group of groups) {
+      for (const commit of group.commits ?? []) {
+        if (!hashes.has(commit.oid)) continue;
+        const date = Date.parse(commit.committedDate);
+        if (Number.isFinite(date)) dates.set(commit.oid, date);
+      }
+    }
+    return dates.size === hashes.size ? Math.min(...dates.values()) : null;
+  }
+
+  async function fetchGitHub(url, controller, headers) {
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      redirect: "error",
+      headers,
+      signal: AbortSignal.any([
+        controller.signal,
+        AbortSignal.timeout(20_000),
+      ]),
+    });
+    if (!response.ok) {
+      throw new Error(`GitHub returned HTTP ${response.status}.`);
+    }
+    return response;
+  }
+
+  async function loadOldestCommitDate(state, controller) {
+    const embedded = document.querySelector(
+      'script[data-target="react-app.embeddedData"]',
+    );
+    if (embedded) {
+      const data = JSON.parse(embedded.textContent);
+      const date = getOldestCommitDate(data.payload, state.hashes);
+      if (date !== null) return date;
+    }
+
+    const response = await fetchGitHub(state.url, controller, {
+      Accept: "application/json",
+      "X-Requested-With": "XMLHttpRequest",
+      "GitHub-Verified-Fetch": "true",
+    });
+    const data = await response.json();
+    const date = getOldestCommitDate(data.payload, state.hashes);
+    if (date === null) {
+      throw new Error("GitHub's dates for the displayed commits could not be read.");
+    }
+    return date;
+  }
+
   function parsePage(html, url, repository) {
     const page = new DOMParser().parseFromString(html, "text/html");
     const pageRepository = page.querySelector(
@@ -59,7 +120,14 @@
       if (!hash || !name || tagUrl.pathname.length === prefix.length) {
         throw new Error("A GitHub tag could not be matched to its commit.");
       }
-      tags.push({ hash, name, href: tagUrl.pathname });
+      const timestamp = row.querySelector(
+        "relative-time[datetime], time-ago[datetime], time[datetime]",
+      );
+      const date = Date.parse(timestamp?.getAttribute("datetime"));
+      if (!Number.isFinite(date)) {
+        throw new Error("A GitHub tag's date could not be read.");
+      }
+      tags.push({ hash, name, href: tagUrl.pathname, date });
     }
 
     if (
@@ -211,10 +279,7 @@
 
     let missingActions = false;
     for (const row of rows) {
-      const href =
-        row.getAttribute("data-commit-link") ??
-        row.querySelector('a[href*="/commit/"]')?.getAttribute("href");
-      const hash = getCommitHash(href, state.repository);
+      const hash = getRowCommitHash(row, state.repository);
       const tags = [...(state.tags.get(hash)?.values() ?? [])];
       const existing = row.querySelector(".github-utils-commit-tags");
       const key = JSON.stringify([state.repository, hash, tags]);
@@ -260,7 +325,7 @@
         : missingActions
           ? "Some tag buttons could not be placed. GitHub's commit layout may have changed."
           : state.status === "loading"
-            ? `Loading commit tags (${state.count} found)...`
+            ? `Loading tags for ${state.hashes.size} commits (${state.count} matching)...`
             : `Commit tags: ${state.count} loaded.`;
     if (label.textContent !== message) label.textContent = message;
     const button = status.querySelector("button");
@@ -281,6 +346,7 @@
     render(state);
 
     try {
+      const oldestCommitDate = await loadOldestCommitDate(state, controller);
       let url = new URL(`/${state.repository}/tags`, location.origin);
       const visited = new Set();
       while (url) {
@@ -288,20 +354,12 @@
           throw new Error("GitHub's tags pagination repeated a page.");
         }
         visited.add(url.href);
-        const response = await fetch(url, {
-          credentials: "same-origin",
-          redirect: "error",
-          headers: { Accept: "text/html" },
-          signal: AbortSignal.any([
-            controller.signal,
-            AbortSignal.timeout(20_000),
-          ]),
+        const response = await fetchGitHub(url, controller, {
+          Accept: "text/html",
         });
-        if (!response.ok) {
-          throw new Error(`GitHub returned HTTP ${response.status}.`);
-        }
         const page = parsePage(await response.text(), url, state.repository);
         for (const tag of page.tags) {
+          if (!state.hashes.has(tag.hash)) continue;
           if (!state.tags.has(tag.hash)) state.tags.set(tag.hash, new Map());
           const tags = state.tags.get(tag.hash);
           if (!tags.has(tag.href)) {
@@ -310,7 +368,11 @@
           }
         }
         render(state);
-        url = page.nextUrl;
+        // GitHub lists tags newest first. Keep equal dates to include every boundary tag.
+        url =
+          page.tags.length && page.tags.at(-1).date < oldestCommitDate
+            ? null
+            : page.nextUrl;
       }
       state.status = "loaded";
     } catch (error) {
@@ -329,10 +391,19 @@
   function update() {
     scheduled = false;
     const repository = getRepository();
-    if (active?.repository !== repository) {
+    const hashes = new Set(
+      [...document.querySelectorAll(ROW_SELECTOR)]
+        .map(row => getRowCommitHash(row, repository))
+        .filter(Boolean),
+    );
+    const key =
+      repository && hashes.size
+        ? JSON.stringify([repository, [...hashes].sort()])
+        : null;
+    if (active?.key !== key) {
       if (active?.status === "loading") {
         active.controller.abort();
-        cache.delete(active.repository);
+        cache.delete(active.key);
       }
       active = null;
       for (const element of document.querySelectorAll(
@@ -341,11 +412,19 @@
         element.remove();
       }
     }
-    if (!repository || !document.querySelector(ROW_SELECTOR)) return;
-    if (!cache.has(repository)) {
-      cache.set(repository, { repository, status: "idle", tags: new Map(), count: 0 });
+    if (!key) return;
+    if (!cache.has(key)) {
+      cache.set(key, {
+        key,
+        repository,
+        hashes,
+        url: location.href,
+        status: "idle",
+        tags: new Map(),
+        count: 0,
+      });
     }
-    active = cache.get(repository);
+    active = cache.get(key);
     if (active.status === "idle") {
       void loadTags(active);
     } else {

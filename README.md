@@ -42,21 +42,26 @@ or click the icon again to dismiss it.
 Tags point directly to that commit, not every later tag whose history contains
 it. Commits without tags do not get a tag button.
 
-The extension reads the repository's GitHub tags pages, following forward
-**Next** links until the final page and displaying matches as they arrive. This
-also works with lightweight and annotated
-tags, and with private repositories accessible through your current GitHub
-browser session. Large tag lists can take longer to finish loading.
+Only tags matching the commits displayed on the current page are kept and
+counted. The extension uses those commits' dates to stop following tag pages once
+it passes the oldest displayed commit, rather than indexing the whole repository.
+Commits sharing that boundary date are included.
 
-Tag information is cached for the lifetime of the page. Use **Refresh** beside
-the tag-loading status to check for newly created, moved, or deleted tags.
+This works with lightweight and annotated tags and with private repositories
+accessible through your current GitHub browser session. Changing commit pages or
+filters cancels the previous lookup and checks the newly displayed commit set.
+
+Tag information is cached per displayed commit set for the lifetime of the page.
+Use **Refresh** beside the tag-loading status to check for newly created, moved,
+or deleted tags.
 Loading failures are shown there with a **Retry** button; a failed or unfinished
 load does not mean a commit has no tags. Leaving the commits page cancels any
 unfinished requests.
 
 Only `github.com` is supported. Requests go only to the repository's own GitHub
-tags pages. The extension collects no data, sends nothing to third parties, and
-needs no API token or extra permissions. It has no toolbar popup or settings page.
+commit-list metadata and tags pages. The extension collects no data, sends nothing
+to third parties, and needs no API token or extra permissions. It has no toolbar
+popup or settings page.
 
 After editing the extension, click its **Reload** button in `chrome://extensions`
 and refresh the GitHub page.
