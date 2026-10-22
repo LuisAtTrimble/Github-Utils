@@ -6,6 +6,7 @@
   const cache = new Map();
   let active = null;
   let scheduled = false;
+  let nextPopoverId = 0;
 
   function getRepository() {
     const repository = document.querySelector(
@@ -83,23 +84,20 @@
     return { tags, nextUrl };
   }
 
-  function createTagLink(tag, hash) {
-    const link = document.createElement("a");
-    link.className = "github-utils-commit-tag";
-    link.href = tag.href;
-    link.title = `Tag ${tag.name} points to ${hash.slice(0, 7)}`;
-    link.setAttribute("aria-label", `Tag ${tag.name}`);
-
+  function createTagIcon() {
     const namespace = "http://www.w3.org/2000/svg";
     const icon = document.createElementNS(namespace, "svg");
+    icon.classList.add("octicon", "octicon-tag");
     icon.setAttribute("viewBox", "0 0 16 16");
-    icon.setAttribute("width", "14");
-    icon.setAttribute("height", "14");
+    icon.setAttribute("width", "16");
+    icon.setAttribute("height", "16");
     icon.setAttribute("aria-hidden", "true");
+    icon.setAttribute("focusable", "false");
     const outline = document.createElementNS(namespace, "path");
     outline.setAttribute("d", "M2 2h5l7 7-5 5-7-7V2Z");
     outline.setAttribute("fill", "none");
     outline.setAttribute("stroke", "currentColor");
+    outline.setAttribute("stroke-width", "1.5");
     outline.setAttribute("stroke-linejoin", "round");
     const hole = document.createElementNS(namespace, "circle");
     hole.setAttribute("cx", "4.5");
@@ -107,8 +105,94 @@
     hole.setAttribute("r", "1");
     hole.setAttribute("fill", "currentColor");
     icon.append(outline, hole);
-    link.append(icon, document.createTextNode(tag.name));
+    return icon;
+  }
+
+  function createTagLink(tag, hash) {
+    const link = document.createElement("a");
+    link.className = "github-utils-commit-tag";
+    link.href = tag.href;
+    link.title = `Tag ${tag.name} points to ${hash.slice(0, 7)}`;
+    link.textContent = tag.name;
     return link;
+  }
+
+  function getBrowseButton(row, repository, hash) {
+    return (
+      row.querySelector('[data-testid="commit-row-browse-repo"]') ??
+      [...row.querySelectorAll("a[href]")].find(link => {
+        const url = new URL(link.getAttribute("href"), location.origin);
+        return (
+          url.origin === location.origin &&
+          url.pathname === `/${repository}/tree/${hash}`
+        );
+      })
+    );
+  }
+
+  function positionPopover(popover) {
+    const button = popover.parentElement?.querySelector(".github-utils-tags-button");
+    if (!button || !popover.matches(":popover-open")) return;
+    const anchor = button.getBoundingClientRect();
+    const bounds = popover.getBoundingClientRect();
+    const left = Math.max(
+      8,
+      Math.min(anchor.right - bounds.width, window.innerWidth - bounds.width - 8),
+    );
+    const below = anchor.bottom + 6;
+    const top =
+      below + bounds.height <= window.innerHeight - 8
+        ? below
+        : Math.max(8, anchor.top - bounds.height - 6);
+    popover.style.left = `${left}px`;
+    popover.style.top = `${top}px`;
+  }
+
+  function createTagControl(tags, hash, browse) {
+    const container = document.createElement("div");
+    container.className = "github-utils-commit-tags";
+    const popover = document.createElement("div");
+    popover.id = `github-utils-tags-popover-${++nextPopoverId}`;
+    popover.className = "github-utils-tags-popover";
+    popover.setAttribute("popover", "auto");
+    popover.setAttribute("role", "dialog");
+    popover.setAttribute("aria-label", `Tags for commit ${hash.slice(0, 7)}`);
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = browse.className;
+    button.classList.add("github-utils-tags-button");
+    button.dataset.component = "IconButton";
+    button.dataset.size = browse.getAttribute("data-size") ?? "small";
+    button.dataset.variant = browse.getAttribute("data-variant") ?? "invisible";
+    button.setAttribute("popovertarget", popover.id);
+    button.setAttribute("aria-controls", popover.id);
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute(
+      "aria-label",
+      `Show ${tags.length} ${tags.length === 1 ? "tag" : "tags"} for commit ${hash.slice(0, 7)}`,
+    );
+    button.title = `Show tags (${tags.length})`;
+    button.append(createTagIcon());
+
+    const heading = document.createElement("div");
+    heading.className = "github-utils-tags-popover-heading";
+    heading.textContent = `Tags (${tags.length})`;
+    const list = document.createElement("ul");
+    for (const tag of tags) {
+      const item = document.createElement("li");
+      item.append(createTagLink(tag, hash));
+      list.append(item);
+    }
+    list.querySelector("a").setAttribute("autofocus", "");
+    popover.append(heading, list);
+    popover.addEventListener("toggle", event => {
+      button.setAttribute("aria-expanded", String(event.newState === "open"));
+      if (event.newState === "open") positionPopover(popover);
+    });
+    container.append(button, popover);
+    return container;
   }
 
   function render(state) {
@@ -116,6 +200,7 @@
     const rows = [...document.querySelectorAll(ROW_SELECTOR)];
     if (rows.length === 0) return;
 
+    let missingActions = false;
     for (const row of rows) {
       const href =
         row.getAttribute("data-commit-link") ??
@@ -124,18 +209,23 @@
       const tags = [...(state.tags.get(hash)?.values() ?? [])];
       const existing = row.querySelector(".github-utils-commit-tags");
       const key = JSON.stringify([state.repository, hash, tags]);
-      if (existing?.dataset.key === key) continue;
+      const browse = tags.length
+        ? getBrowseButton(row, state.repository, hash)
+        : null;
+      if (existing?.dataset.key === key && browse) {
+        if (existing.nextElementSibling !== browse) browse.before(existing);
+        continue;
+      }
       existing?.remove();
       if (tags.length === 0) continue;
+      if (!browse) {
+        missingActions = true;
+        continue;
+      }
 
-      const container = document.createElement("span");
-      container.className = "github-utils-commit-tags";
+      const container = createTagControl(tags, hash, browse);
       container.dataset.key = key;
-      container.setAttribute("role", "group");
-      container.setAttribute("aria-label", "Tags pointing to this commit");
-      container.append(...tags.map(tag => createTagLink(tag, hash)));
-      const title = row.querySelector("h4, .commit-title") ?? row;
-      title.append(container);
+      browse.before(container);
     }
 
     let status = document.querySelector(".github-utils-tags-status");
@@ -158,9 +248,11 @@
     const message =
       state.status === "error"
         ? `Could not load all commit tags: ${state.error}`
-        : state.status === "loading"
-          ? `Loading commit tags (${state.count} found)...`
-          : `Commit tags: ${state.count} loaded.`;
+        : missingActions
+          ? "Some tag buttons could not be placed. GitHub's commit layout may have changed."
+          : state.status === "loading"
+            ? `Loading commit tags (${state.count} found)...`
+            : `Commit tags: ${state.count} loaded.`;
     if (label.textContent !== message) label.textContent = message;
     const button = status.querySelector("button");
     const action = state.status === "error" ? "Retry" : "Refresh";
@@ -259,6 +351,20 @@
     }
   }
 
+  function onNavigation() {
+    for (const popover of document.querySelectorAll(
+      ".github-utils-tags-popover:popover-open",
+    )) {
+      popover.hidePopover();
+    }
+    scheduleUpdate();
+  }
+
+  function repositionPopover() {
+    const popover = document.querySelector(".github-utils-tags-popover:popover-open");
+    if (popover) positionPopover(popover);
+  }
+
   new MutationObserver(scheduleUpdate).observe(document.documentElement, {
     childList: true,
     subtree: true,
@@ -266,9 +372,11 @@
     attributeFilter: ["href", "data-commit-link", "content"],
   });
   for (const event of ["turbo:load", "turbo:render", "pjax:end", "soft-nav:end"]) {
-    document.addEventListener(event, scheduleUpdate);
+    document.addEventListener(event, onNavigation);
   }
-  window.addEventListener("popstate", scheduleUpdate);
-  window.navigation?.addEventListener("navigatesuccess", scheduleUpdate);
+  window.addEventListener("popstate", onNavigation);
+  window.navigation?.addEventListener("navigatesuccess", onNavigation);
+  window.addEventListener("resize", repositionPopover);
+  document.addEventListener("scroll", repositionPopover, true);
   update();
 })();

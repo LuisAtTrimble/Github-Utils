@@ -34,9 +34,13 @@ Works on repository home pages and directory trees, such as
 ## Commit tags
 
 On commit-list pages such as `https://github.com/owner/repository/commits/main`,
-each tagged commit gets clickable tag labels beside its title. Multiple tags on
-the same commit are all shown. Labels refer to tags pointing directly to that
-commit, not every later tag whose history contains it.
+each tagged commit gets a tag icon between the copy-hash and browse-directory
+buttons, matching GitHub's existing button style. Click it to open a small popover
+with all of that commit's tags as clickable links. Click outside, press Escape,
+or click the icon again to dismiss it.
+
+Tags point directly to that commit, not every later tag whose history contains
+it. Commits without tags do not get a tag button.
 
 The extension reads the repository's GitHub tags pages, following pagination and
 displaying matches as they arrive. This also works with lightweight and annotated
@@ -51,7 +55,7 @@ unfinished requests.
 
 Only `github.com` is supported. Requests go only to the repository's own GitHub
 tags pages. The extension collects no data, sends nothing to third parties, and
-needs no API token or extra permissions. It has no popup or settings yet.
+needs no API token or extra permissions. It has no toolbar popup or settings page.
 
 After editing the extension, click its **Reload** button in `chrome://extensions`
 and refresh the GitHub page.

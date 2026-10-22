@@ -4,31 +4,57 @@
 
 .github-utils-commit-tags {
   display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  max-width: 100%;
-  margin-inline-start: 10px;
-  vertical-align: middle;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.github-utils-tags-popover {
+  position: fixed;
+  inset: auto;
+  width: max-content;
+  min-width: min(180px, calc(100vw - 16px));
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: min(320px, calc(100vh - 16px));
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  border: 1px solid var(--borderColor-default, #d1d9e0);
+  border-radius: 8px;
+  background: var(--overlay-bgColor, var(--bgColor-default, #ffffff));
+  color: var(--fgColor-default, #1f2328);
+  box-shadow: var(--shadow-floating-small, 0 8px 24px rgb(0 0 0 / 18%));
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.github-utils-tags-popover-heading {
+  padding: 4px 8px 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.github-utils-tags-popover ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .github-utils-commit-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--fgColor-accent, #0969da);
-  font-size: 12px;
+  display: block;
+  padding: 6px 8px;
+  border-radius: 4px;
+  color: inherit;
   font-weight: 400;
-  line-height: 20px;
   overflow-wrap: anywhere;
   text-decoration: none;
 }
 
-.github-utils-commit-tag:hover {
-  text-decoration: underline;
-}
-
-.github-utils-commit-tag svg {
-  flex-shrink: 0;
+.github-utils-commit-tag:hover,
+.github-utils-commit-tag:focus-visible {
+  background: var(--bgColor-muted, #f6f8fa);
+  text-decoration: none;
 }
 
 .github-utils-tags-status {
