@@ -69,9 +69,18 @@
       throw new Error("GitHub's tag list could not be read. Its layout may have changed.");
     }
 
-    const next = page.querySelector(
-      'main .pagination a[rel~="next"], main .pagination a[href*="after="]',
-    );
+    // Previous links also use after=, so the cursor alone does not indicate direction.
+    const next =
+      page.querySelector(
+        'main .pagination a[rel~="next"]:not([aria-disabled="true"])',
+      ) ??
+      [...page.querySelectorAll(
+        'main .pagination a[href]:not([aria-disabled="true"])',
+      )].find(link =>
+        /^next(?: page)?$/i.test(
+          (link.getAttribute("aria-label") || link.textContent).trim(),
+        ),
+      );
     const nextUrl = next ? new URL(next.getAttribute("href"), url) : null;
     if (
       nextUrl &&

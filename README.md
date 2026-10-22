@@ -42,8 +42,9 @@ or click the icon again to dismiss it.
 Tags point directly to that commit, not every later tag whose history contains
 it. Commits without tags do not get a tag button.
 
-The extension reads the repository's GitHub tags pages, following pagination and
-displaying matches as they arrive. This also works with lightweight and annotated
+The extension reads the repository's GitHub tags pages, following forward
+**Next** links until the final page and displaying matches as they arrive. This
+also works with lightweight and annotated
 tags, and with private repositories accessible through your current GitHub
 browser session. Large tag lists can take longer to finish loading.
 
