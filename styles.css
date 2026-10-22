@@ -1,3 +1,57 @@
 .github-utils-recent {
   color: var(--fgColor-severe, #bc4c00) !important;
 }
+
+.github-utils-commit-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  max-width: 100%;
+  margin-inline-start: 10px;
+  vertical-align: middle;
+}
+
+.github-utils-commit-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--fgColor-accent, #0969da);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.github-utils-commit-tag:hover {
+  text-decoration: underline;
+}
+
+.github-utils-commit-tag svg {
+  flex-shrink: 0;
+}
+
+.github-utils-tags-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block: 8px;
+  color: var(--fgColor-muted, #59636e);
+  font-size: 12px;
+}
+
+.github-utils-tags-status button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fgColor-accent, #0969da);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.github-utils-tags-status button:disabled {
+  color: var(--fgColor-muted, #59636e);
+  cursor: default;
+}

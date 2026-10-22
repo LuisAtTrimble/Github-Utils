@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Github-Utils",
-  "version": "0.1.0",
-  "description": "Highlight recent timestamps, including last week, on GitHub repository home pages and directory trees.",
+  "version": "0.2.0",
+  "description": "Orange recent timestamps in repository trees and tag labels beside commits on GitHub.",
   "content_scripts": [
     {
       "matches": ["https://github.com/*"],
-      "js": ["content.js"],
+      "js": ["content.js", "commit-tags.js"],
       "css": ["styles.css"],
       "run_at": "document_idle"
     }
