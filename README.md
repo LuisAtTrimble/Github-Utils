@@ -38,6 +38,8 @@ each tagged commit gets a tag icon between the copy-hash and browse-directory
 buttons, matching GitHub's existing button style. Click it to open a small popover
 with all of that commit's tags as clickable links. Click outside, press Escape,
 or click the icon again to dismiss it.
+The popover fades and slides in and out, unless reduced motion is enabled in your
+system settings.
 
 Tags point directly to that commit, not every later tag whose history contains
 it. Commits without tags do not get a tag button.

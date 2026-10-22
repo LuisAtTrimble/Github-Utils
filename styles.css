@@ -29,6 +29,30 @@
   line-height: 1.5;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .github-utils-tags-popover {
+    opacity: 0;
+    transform: translateY(-4px);
+    transition:
+      opacity 140ms ease-out,
+      transform 140ms ease-out,
+      display 140ms allow-discrete,
+      overlay 140ms allow-discrete;
+  }
+
+  .github-utils-tags-popover:popover-open {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @starting-style {
+    .github-utils-tags-popover:popover-open {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+}
+
 .github-utils-tags-popover-heading {
   padding: 4px 8px 6px;
   font-size: 12px;
