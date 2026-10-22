@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Github-Utils",
+  "version": "0.1.0",
+  "description": "Highlight recent timestamps, including last week, on GitHub repository home pages and directory trees.",
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*"],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
