@@ -107,9 +107,7 @@
 }
 
 .github-utils-label-command {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
+  display: block;
   padding: 8px 12px;
   border-radius: 6px;
   color: var(--fgColor-default, #1f2328);
@@ -117,7 +115,13 @@
   cursor: pointer;
 }
 
-.github-utils-label-command span {
+.github-utils-label-command-text,
+.github-utils-label-command-text strong,
+.github-utils-label-command-description {
+  display: block;
+}
+
+.github-utils-label-command-description {
   color: var(--fgColor-muted, #59636e);
   font-size: 12px;
 }

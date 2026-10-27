@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Github-Utils",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Recent timestamp colors, commit tag popovers, and a Labels slash command for GitHub pull requests.",
   "content_scripts": [
     {

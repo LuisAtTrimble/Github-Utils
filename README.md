@@ -67,6 +67,8 @@ at the start of a line and choose **Labels**, or type `/label` and press **Enter
 A small picker opens with the repository's labels. Search by label name or
 description, then click a label or use the arrow keys and **Enter** to insert its
 URL. `/labels` also works.
+The Labels suggestion stays visible while typing a matching prefix such as
+`/lab`, even when GitHub has no other matching slash commands.
 
 For example, choosing `status:ready` in `owner/repository` inserts:
 `https://github.com/owner/repository/labels/status%3Aready`.

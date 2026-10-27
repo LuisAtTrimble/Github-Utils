@@ -64,11 +64,15 @@
     option.classList.add("github-utils-label-command");
     option.setAttribute("role", "option");
     option.dataset.text = "Labels";
+    const text = document.createElement("span");
+    text.className = "github-utils-label-command-text";
     const name = document.createElement("strong");
     name.textContent = "Labels";
     const description = document.createElement("span");
+    description.className = "github-utils-label-command-description";
     description.textContent = "Insert a repository label URL";
-    option.append(name, description);
+    text.append(name, description);
+    option.append(text);
     return option;
   }
 
@@ -103,17 +107,26 @@
       return;
     }
     const expander = command.editor.closest("slash-command-expander");
-    if (expander && !/^labels?$/i.test(command.text)) {
+    const lists = [
+      ...(expander?.querySelectorAll(".js-slash-command-menu-items") ?? []),
+    ];
+    const nativeList = lists.find(list =>
+      [...list.querySelectorAll(
+        '[role="option"]:not(.github-utils-label-command):not([aria-disabled="true"])',
+      )].some(option => option.getClientRects().length > 0),
+    );
+    if (nativeList) {
       removeFallback();
-      for (const list of expander.querySelectorAll(
-        ".js-slash-command-menu-items",
-      )) {
-        if (list.querySelector(".github-utils-label-command")) continue;
-        const template = list.querySelector('[role="option"]');
-        list.append(createCommandOption(template));
+      if (!nativeList.querySelector(".github-utils-label-command")) {
+        const template = nativeList.querySelector('[role="option"]');
+        nativeList.append(createCommandOption(template));
       }
       return;
     }
+    for (const list of lists) {
+      list.querySelector(".github-utils-label-command")?.remove();
+    }
+    // GitHub removes its own menu when no built-in command matches the query.
     if (!fallback) {
       fallback = document.createElement("ul");
       fallback.className = "github-utils-label-command-menu";
@@ -420,23 +433,6 @@
     void loadLabels(state);
   }
 
-  document.addEventListener("text-expander-change", event => {
-    const context = getCommand(document.activeElement);
-    if (
-      picker ||
-      !context ||
-      !event.target.matches?.("slash-command-expander") ||
-      !event.target.contains(context.editor)
-    ) {
-      return;
-    }
-    // The native event's JS details are private to the page's execution world.
-    // Filter our command locally while leaving GitHub's other slash commands alone.
-    if (/^labels?$/i.test(context.text)) {
-      event.preventDefault();
-      updateCommand();
-    }
-  }, true);
   document.addEventListener("mousedown", event => {
     if (event.target.closest?.(".github-utils-label-command")) event.preventDefault();
   }, true);
@@ -491,7 +487,12 @@
   new MutationObserver(() => {
     if (picker && !picker.command.editor.isConnected) closePicker();
     if (!picker) updateCommand();
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  }).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["class", "hidden"],
+  });
   const onNavigation = () => {
     closePicker();
     removeFallback();
