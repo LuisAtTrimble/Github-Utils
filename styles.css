@@ -106,35 +106,12 @@
   cursor: default;
 }
 
-.github-utils-label-command {
-  display: block;
-  padding: 8px 12px;
-  border-radius: 6px;
-  color: var(--fgColor-default, #1f2328);
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.github-utils-label-command-text,
-.github-utils-label-command-text strong,
-.github-utils-label-command-description {
-  display: block;
-}
-
-.github-utils-label-command-description {
-  color: var(--fgColor-muted, #59636e);
-  font-size: 12px;
-}
-
-.github-utils-label-command:hover,
-.github-utils-label-command[aria-selected="true"],
 .github-utils-label-option[aria-selected="true"],
 .github-utils-label-option:hover {
   background: var(--bgColor-muted, #f6f8fa);
 }
 
-.github-utils-label-picker,
-.github-utils-label-command-menu {
+.github-utils-label-picker {
   position: fixed;
   inset: auto;
   width: min(380px, calc(100vw - 16px));
@@ -187,8 +164,7 @@
   font: inherit;
 }
 
-.github-utils-label-picker ul,
-.github-utils-label-command-menu {
+.github-utils-label-picker ul {
   list-style: none;
 }
 

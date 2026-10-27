@@ -67,8 +67,11 @@ at the start of a line and choose **Labels**, or type `/label` and press **Enter
 A small picker opens with the repository's labels. Search by label name or
 description, then click a label or use the arrow keys and **Enter** to insert its
 URL. `/labels` also works.
-The Labels suggestion stays visible while typing a matching prefix such as
-`/lab`, even when GitHub has no other matching slash commands.
+
+The suggestion uses GitHub's original slash-menu shell, command-item markup,
+selection colors, caret positioning, and keyboard navigation. It stays in that
+same menu for matching prefixes such as `/lab`, even when no built-in command
+matches; there is no separate replacement suggestion popup.
 
 For example, choosing `status:ready` in `owner/repository` inserts:
 `https://github.com/owner/repository/labels/status%3Aready`.
@@ -77,6 +80,8 @@ The URL replaces just the slash command, preserving the rest of the draft. It
 does not apply the label to the PR or submit a comment. **Escape**, **Close**, or
 clicking outside cancels without changing the draft. Existing slash commands
 remain available, and new PR descriptions on the compare page are supported.
+If an editor has no native slash menu, the direct `/label` + **Enter** shortcut
+still opens the label picker.
 
 Labels load only when the picker is opened, using your current GitHub session
 for private repositories. All label pages are followed and the finished list is
@@ -84,9 +89,11 @@ cached per repository until the page is reloaded. Use **Refresh** to reload it;
 loading failures show **Retry**. Closing the picker cancels unfinished loading.
 
 Only `github.com` is supported. Requests go only to the repository's own GitHub
-commit-list metadata, tags, and labels pages. The extension collects no data, sends
-nothing to third parties, and needs no API token or extra permissions. It has no
-toolbar popup or settings page.
+commit-list metadata, tags, labels, and native slash-command menu endpoints.
+A small page-world content script controls GitHub's existing menu; label loading
+and draft insertion remain in the extension's isolated content script. The
+extension collects no data, sends nothing to third parties, and needs no API
+token or extra permissions. It has no toolbar popup or settings page.
 
 After editing the extension, click its **Reload** button in `chrome://extensions`
 and refresh the GitHub page.

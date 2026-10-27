@@ -14,7 +14,7 @@
   ].join(", ");
   const cache = new Map();
   let command = null;
-  let fallback = null;
+  let enabledExpander = null;
   let picker = null;
   let dismissed = null;
   let optionId = 0;
@@ -57,25 +57,6 @@
     };
   }
 
-  function createCommandOption(template) {
-    const option = document.createElement("li");
-    option.id = `github-utils-label-command-${++optionId}`;
-    option.className = template?.className ?? "";
-    option.classList.add("github-utils-label-command");
-    option.setAttribute("role", "option");
-    option.dataset.text = "Labels";
-    const text = document.createElement("span");
-    text.className = "github-utils-label-command-text";
-    const name = document.createElement("strong");
-    name.textContent = "Labels";
-    const description = document.createElement("span");
-    description.className = "github-utils-label-command-description";
-    description.textContent = "Insert a repository label URL";
-    text.append(name, description);
-    option.append(text);
-    return option;
-  }
-
   function position(surface, editor) {
     if (!surface.matches(":popover-open") || !editor.isConnected) return;
     const anchor = editor.getBoundingClientRect();
@@ -89,9 +70,9 @@
     }px`;
   }
 
-  function removeFallback() {
-    fallback?.remove();
-    fallback = null;
+  function clearCommand() {
+    enabledExpander?.removeAttribute("data-github-utils-labels-enabled");
+    enabledExpander = null;
   }
 
   function updateCommand() {
@@ -103,43 +84,15 @@
         dismissed.value === command.value &&
         dismissed.end === command.end)
     ) {
-      removeFallback();
+      clearCommand();
       return;
     }
     const expander = command.editor.closest("slash-command-expander");
-    const lists = [
-      ...(expander?.querySelectorAll(".js-slash-command-menu-items") ?? []),
-    ];
-    const nativeList = lists.find(list =>
-      [...list.querySelectorAll(
-        '[role="option"]:not(.github-utils-label-command):not([aria-disabled="true"])',
-      )].some(option => option.getClientRects().length > 0),
-    );
-    if (nativeList) {
-      removeFallback();
-      if (!nativeList.querySelector(".github-utils-label-command")) {
-        const template = nativeList.querySelector('[role="option"]');
-        nativeList.append(createCommandOption(template));
-      }
-      return;
+    if (enabledExpander !== expander) clearCommand();
+    enabledExpander = expander;
+    if (expander && !expander.hasAttribute("data-github-utils-labels-enabled")) {
+      expander.setAttribute("data-github-utils-labels-enabled", "");
     }
-    for (const list of lists) {
-      list.querySelector(".github-utils-label-command")?.remove();
-    }
-    // GitHub removes its own menu when no built-in command matches the query.
-    if (!fallback) {
-      fallback = document.createElement("ul");
-      fallback.className = "github-utils-label-command-menu";
-      fallback.setAttribute("popover", "manual");
-      fallback.setAttribute("role", "listbox");
-      fallback.setAttribute("aria-label", "Slash commands");
-      const option = createCommandOption();
-      option.setAttribute("aria-selected", "true");
-      fallback.append(option);
-      document.body.append(fallback);
-      fallback.showPopover();
-    }
-    position(fallback, command.editor);
   }
 
   function parseLabels(html, url, repository) {
@@ -249,6 +202,7 @@
     picker = null;
     state.controller?.abort();
     state.surface.remove();
+    clearCommand();
     dismissed = getCommand(state.command.editor);
     if (restoreFocus && state.command.editor.isConnected) {
       state.command.editor.focus({ preventScroll: true });
@@ -349,7 +303,7 @@
 
   function openPicker(context) {
     if (!context || picker) return;
-    removeFallback();
+    clearCommand();
     command = null;
     const surface = document.createElement("div");
     surface.className = "github-utils-label-picker";
@@ -455,21 +409,10 @@
     }
     const context = getCommand(event.target);
     if (!context || picker) return;
-    if (
-      event.key === "Enter" &&
-      (/^labels?$/i.test(context.text) || fallback)
-    ) {
+    if (event.key === "Enter" && /^labels?$/i.test(context.text)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       openPicker(context);
-    } else if (event.key === "Escape" && fallback) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      dismissed = context;
-      removeFallback();
-    } else if (fallback && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
     }
   }, true);
   document.addEventListener("input", event => {
@@ -482,7 +425,7 @@
     if (!picker) updateCommand();
   });
   document.addEventListener("selectionchange", () => {
-    if (!picker && fallback) updateCommand();
+    if (!picker && command) updateCommand();
   });
   new MutationObserver(() => {
     if (picker && !picker.command.editor.isConnected) closePicker();
@@ -495,7 +438,7 @@
   });
   const onNavigation = () => {
     closePicker();
-    removeFallback();
+    clearCommand();
     command = null;
     dismissed = null;
   };
@@ -506,7 +449,6 @@
   window.navigation?.addEventListener("navigatesuccess", onNavigation);
   const reposition = () => {
     if (picker) position(picker.surface, picker.command.editor);
-    if (fallback && command) position(fallback, command.editor);
   };
   window.addEventListener("resize", reposition);
   document.addEventListener("scroll", reposition, true);
