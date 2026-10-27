@@ -1,7 +1,7 @@
 # Github-Utils
 
-A small Chrome extension with recent timestamp coloring and commit tag labels
-for GitHub.
+A small Chrome extension with recent timestamp coloring, commit tag popovers,
+and a repository-label slash command for GitHub pull requests.
 
 ## Install
 
@@ -60,10 +60,31 @@ Loading failures are shown there with a **Retry** button; a failed or unfinished
 load does not mean a commit has no tags. Leaving the commits page cancels any
 unfinished requests.
 
+## Labels slash command
+
+When writing or editing a PR description, comment, or review comment, type `/`
+at the start of a line and choose **Labels**, or type `/label` and press **Enter**.
+A small picker opens with the repository's labels. Search by label name or
+description, then click a label or use the arrow keys and **Enter** to insert its
+URL. `/labels` also works.
+
+For example, choosing `status:ready` in `owner/repository` inserts:
+`https://github.com/owner/repository/labels/status%3Aready`.
+
+The URL replaces just the slash command, preserving the rest of the draft. It
+does not apply the label to the PR or submit a comment. **Escape**, **Close**, or
+clicking outside cancels without changing the draft. Existing slash commands
+remain available, and new PR descriptions on the compare page are supported.
+
+Labels load only when the picker is opened, using your current GitHub session
+for private repositories. All label pages are followed and the finished list is
+cached per repository until the page is reloaded. Use **Refresh** to reload it;
+loading failures show **Retry**. Closing the picker cancels unfinished loading.
+
 Only `github.com` is supported. Requests go only to the repository's own GitHub
-commit-list metadata and tags pages. The extension collects no data, sends nothing
-to third parties, and needs no API token or extra permissions. It has no toolbar
-popup or settings page.
+commit-list metadata, tags, and labels pages. The extension collects no data, sends
+nothing to third parties, and needs no API token or extra permissions. It has no
+toolbar popup or settings page.
 
 After editing the extension, click its **Reload** button in `chrome://extensions`
 and refresh the GitHub page.

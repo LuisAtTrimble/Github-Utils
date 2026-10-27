@@ -105,3 +105,123 @@
   color: var(--fgColor-muted, #59636e);
   cursor: default;
 }
+
+.github-utils-label-command {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  color: var(--fgColor-default, #1f2328);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.github-utils-label-command span {
+  color: var(--fgColor-muted, #59636e);
+  font-size: 12px;
+}
+
+.github-utils-label-command:hover,
+.github-utils-label-command[aria-selected="true"],
+.github-utils-label-option[aria-selected="true"],
+.github-utils-label-option:hover {
+  background: var(--bgColor-muted, #f6f8fa);
+}
+
+.github-utils-label-picker,
+.github-utils-label-command-menu {
+  position: fixed;
+  inset: auto;
+  width: min(380px, calc(100vw - 16px));
+  max-height: min(440px, calc(100vh - 16px));
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--borderColor-default, #d1d9e0);
+  border-radius: 8px;
+  background: var(--overlay-bgColor, var(--bgColor-default, #ffffff));
+  color: var(--fgColor-default, #1f2328);
+  box-shadow: var(--shadow-floating-small, 0 8px 24px rgb(0 0 0 / 18%));
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.github-utils-label-picker-heading,
+.github-utils-label-picker-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px;
+}
+
+.github-utils-label-picker-footer {
+  color: var(--fgColor-muted, #59636e);
+  font-size: 12px;
+}
+
+.github-utils-label-picker button {
+  border: 0;
+  background: none;
+  color: var(--fgColor-accent, #0969da);
+  font: inherit;
+  cursor: pointer;
+}
+
+.github-utils-label-picker input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-block: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--borderColor-default, #d1d9e0);
+  border-radius: 6px;
+  background: var(--bgColor-default, #ffffff);
+  color: var(--fgColor-default, #1f2328);
+  font: inherit;
+}
+
+.github-utils-label-picker ul,
+.github-utils-label-command-menu {
+  list-style: none;
+}
+
+.github-utils-label-picker ul {
+  max-height: min(260px, 40vh);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+}
+
+.github-utils-label-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.github-utils-label-swatch {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  border: 1px solid var(--borderColor-default, #d1d9e0);
+  border-radius: 50%;
+}
+
+.github-utils-label-option-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.github-utils-label-option strong,
+.github-utils-label-option small {
+  display: block;
+}
+
+.github-utils-label-option small {
+  color: var(--fgColor-muted, #59636e);
+}
