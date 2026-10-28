@@ -3,6 +3,8 @@
 A small Chrome extension with recent timestamp coloring, commit tag popovers,
 and a repository-label slash command for GitHub pull requests.
 
+See [CHANGELOG.md](CHANGELOG.md) for version history and release notes.
+
 ## Install
 
 1. Open `chrome://extensions` in Chrome.
