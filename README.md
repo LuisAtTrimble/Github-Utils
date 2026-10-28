@@ -80,6 +80,10 @@ The URL replaces just the slash command, preserving the rest of the draft. It
 does not apply the label to the PR or submit a comment. **Escape**, **Close**, or
 clicking outside cancels without changing the draft. Existing slash commands
 remain available, and new PR descriptions on the compare page are supported.
+In **Finish your review** on `/pull/123/changes`, the picker stays inside the
+review overlay: typing, arrow keys, and clicking a label work without dismissing
+or submitting the review. Escape closes only the label picker and restores focus
+to the review draft.
 If an editor has no native slash menu, the direct `/label` + **Enter** shortcut
 still opens the label picker.
 

@@ -209,6 +209,16 @@
     }
   }
 
+  function closeHiddenPicker() {
+    if (
+      picker &&
+      (!picker.command.editor.isConnected ||
+        picker.command.editor.getClientRects().length === 0)
+    ) {
+      closePicker();
+    }
+  }
+
   function insertLabel(state, label) {
     const { editor, value, start, end, repository } = state.command;
     if (
@@ -363,6 +373,7 @@
       } else if (event.target === search) {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault();
+          event.stopPropagation();
           const count = state.visibleLabels.length;
           if (count) {
             selectOption(
@@ -381,7 +392,9 @@
     surface.addEventListener("toggle", event => {
       if (event.newState === "closed" && picker === state) closePicker();
     });
-    document.body.append(surface);
+    // Keep focus traps and outside-click detection inside the invoking review overlay.
+    surface.addEventListener("click", event => event.stopPropagation());
+    context.editor.after(surface);
     surface.showPopover();
     search.focus({ preventScroll: true });
     void loadLabels(state);
@@ -427,14 +440,15 @@
   document.addEventListener("selectionchange", () => {
     if (!picker && command) updateCommand();
   });
+  document.addEventListener("toggle", closeHiddenPicker, true);
   new MutationObserver(() => {
-    if (picker && !picker.command.editor.isConnected) closePicker();
+    closeHiddenPicker();
     if (!picker) updateCommand();
   }).observe(document.documentElement, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["class", "hidden"],
+    attributeFilter: ["class", "hidden", "open", "style"],
   });
   const onNavigation = () => {
     closePicker();
