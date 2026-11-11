@@ -2,6 +2,15 @@
 
 All versioned changes to Github-Utils are recorded here, newest first.
 
+## [0.3.4] - 2026-11-11
+
+### Fixed
+
+- Match GitHub's native blue selection highlight in the Labels picker, using
+  theme-aware accent colors.
+- Keep both the selected label's name and description white for readability,
+  including while the selected row is hovered.
+
 ## [0.3.3] - 2026-10-28
 
 ### Fixed

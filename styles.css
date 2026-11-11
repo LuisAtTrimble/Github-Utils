@@ -106,9 +106,17 @@
   cursor: default;
 }
 
-.github-utils-label-option[aria-selected="true"],
 .github-utils-label-option:hover {
   background: var(--bgColor-muted, #f6f8fa);
+}
+
+.github-utils-label-option[aria-selected="true"] {
+  background: var(--bgColor-accent-emphasis, #0969da);
+  color: var(--fgColor-onEmphasis, #ffffff);
+}
+
+.github-utils-label-option[aria-selected="true"] small {
+  color: inherit;
 }
 
 .github-utils-label-picker {
