@@ -46,7 +46,7 @@ system settings.
 Tags point directly to that commit, not every later tag whose history contains
 it. Commits without tags do not get a tag button.
 
-Only tags matching the commits displayed on the current page are kept and
+Only tags matching the commits displayed on the current page are shown and
 counted. The extension uses those commits' dates to stop following tag pages once
 it passes the oldest displayed commit, rather than indexing the whole repository.
 Commits sharing that boundary date are included.
@@ -56,11 +56,15 @@ accessible through your current GitHub browser session. Changing commit pages or
 filters cancels the previous lookup and checks the newly displayed commit set.
 
 Tag information is cached per displayed commit set for the lifetime of the page.
-Use **Refresh** beside the tag-loading status to check for newly created, moved,
-or deleted tags.
+Fetched tag pages are also shared across commit views, so **Next** reuses earlier
+lookups and fetches only additional history as needed. This cache lasts through
+GitHub's in-page navigation and resets on a full page reload.
+Use **Refresh** beside the tag-loading status to clear the repository's cached
+tag pages and commit mappings and check for newly created, moved, or deleted tags.
 Loading failures are shown there with a **Retry** button; a failed or unfinished
-load does not mean a commit has no tags. Leaving the commits page cancels any
-unfinished requests.
+load does not mean a commit has no tags. **Retry** reuses successfully loaded tag
+pages and retries the failed request. Leaving the commits page cancels any
+unfinished requests without discarding successfully fetched pages.
 
 ## Labels slash command
 

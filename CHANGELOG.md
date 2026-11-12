@@ -2,6 +2,19 @@
 
 All versioned changes to Github-Utils are recorded here, newest first.
 
+## [0.3.5] - 2026-11-12
+
+### Fixed
+
+- Reuse already fetched and parsed repository tag pages when browsing **Next**
+  commit pages, fetching only the additional history needed instead of requesting
+  the newest tag pages again each time.
+- Keep tag counts and displayed results scoped to the current commit page.
+- Resume failed tag loading using previously successful pages; do not cache
+  failed requests.
+- Make **Refresh** invalidate both tag-page data and other cached commit-page
+  results for the repository so moved or deleted tags do not reappear.
+
 ## [0.3.4] - 2026-11-11
 
 ### Fixed

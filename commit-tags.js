@@ -4,6 +4,7 @@
   const ROW_SELECTOR =
     'main [data-testid="commit-row-item"], main .js-commits-list-item';
   const cache = new Map();
+  const tagPages = new Map();
   let active = null;
   let scheduled = false;
   let nextPopoverId = 0;
@@ -332,11 +333,23 @@
     const action = state.status === "error" ? "Retry" : "Refresh";
     if (button.textContent !== action) button.textContent = action;
     button.disabled = state.status === "loading";
-    button.onclick = () => loadTags(state);
+    button.onclick = () => loadTags(state, state.status !== "error");
   }
 
-  async function loadTags(state) {
+  async function loadTags(state, refresh = false) {
     if (state !== active || state.status === "loading") return;
+    if (refresh) {
+      tagPages.delete(state.repository);
+      for (const [key, entry] of cache) {
+        if (entry.repository === state.repository && entry !== state) {
+          cache.delete(key);
+        }
+      }
+    }
+    if (!tagPages.has(state.repository)) {
+      tagPages.set(state.repository, new Map());
+    }
+    const pages = tagPages.get(state.repository);
     const controller = new AbortController();
     state.controller = controller;
     state.status = "loading";
@@ -354,10 +367,17 @@
           throw new Error("GitHub's tags pagination repeated a page.");
         }
         visited.add(url.href);
-        const response = await fetchGitHub(url, controller, {
-          Accept: "text/html",
-        });
-        const page = parsePage(await response.text(), url, state.repository);
+        let page = pages.get(url.href);
+        if (!page) {
+          const response = await fetchGitHub(url, controller, {
+            Accept: "text/html",
+          });
+          page = parsePage(await response.text(), url, state.repository);
+          controller.signal.throwIfAborted();
+          // Reuse fetched pages when Next needs to continue further back in history.
+          pages.set(url.href, page);
+        }
+        const previousCount = state.count;
         for (const tag of page.tags) {
           if (!state.hashes.has(tag.hash)) continue;
           if (!state.tags.has(tag.hash)) state.tags.set(tag.hash, new Map());
@@ -367,7 +387,7 @@
             state.count += 1;
           }
         }
-        render(state);
+        if (state.count !== previousCount) render(state);
         // GitHub lists tags newest first. Keep equal dates to include every boundary tag.
         url =
           page.tags.length && page.tags.at(-1).date < oldestCommitDate
