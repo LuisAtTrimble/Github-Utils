@@ -147,13 +147,13 @@
     return index;
   }
 
-  function matchStatus(row, visible, source) {
+  function matchRunner(row, visible, source) {
     if (row.ids.size > 1) return;
     const id = row.ids.values().next().value;
     if (id && visible.ids.get(id) !== row) return;
     if (id && source.ids.has(id)) {
       const match = source.ids.get(id);
-      return match?.ids.size === 1 ? match.status : undefined;
+      return match?.ids.size === 1 ? match : undefined;
     }
 
     if (row.names.size !== 1) return;
@@ -164,26 +164,53 @@
 
     // A name cannot claim a settings row that already has an ID match elsewhere.
     const sourceId = match.ids.values().next().value;
-    if (!sourceId || (!id && !visible.ids.has(sourceId))) return match.status;
+    if (!sourceId || (!id && !visible.ids.has(sourceId))) return match;
   }
 
-  function render(rows, source) {
+  function getJobUrl(row, match, visible, { source, jobs }) {
+    if (!jobs) return;
+    const runnerId = match.ids.values().next().value ?? row.ids.values().next().value;
+    if (runnerId && jobs.ids.has(runnerId)) return jobs.ids.get(runnerId)?.url;
+
+    if (match.names.size !== 1) return;
+    const name = match.names.keys().next().value;
+    if (source.names.get(name) !== match) return;
+    const job = jobs.names.get(name);
+    if (!job?.selfHosted) return;
+    const jobId = job.ids.values().next().value;
+    if (!jobId || (!runnerId && !source.ids.has(jobId) && !visible.ids.has(jobId))) return job.url;
+  }
+
+  function render(rows, state) {
     const keep = new Set();
-    if (source) {
+    let hasActive = false;
+    if (state?.source) {
       const visible = { ids: indexRows(rows, "ids"), names: indexRows(rows, "names") };
       for (const row of rows) {
         if (row.names.size !== 1) continue;
-        const status = matchStatus(row, visible, source);
+        const match = matchRunner(row, visible, state.source);
+        const status = match?.status;
         if (!status) continue;
 
+        hasActive ||= status === "Active";
         const name = row.names.values().next().value;
         const title = name.closest(LIST_TITLE);
         const inside = name.matches("h3, h4, th, td, [role='rowheader']");
+        const container = title ?? (inside ? name : name.parentElement);
+        const url = status === "Active" && !container?.closest("a")
+          ? getJobUrl(row, match, visible, state) : undefined;
+        const tag = url ? "a" : "span";
         let badge = title ? title.querySelector(`:scope > .${BADGE}`)
           : inside ? name.lastElementChild : name.nextElementSibling;
-        if (!badge?.classList.contains(BADGE)) {
-          badge = document.createElement("span");
-          badge.className = BADGE;
+        if (!badge?.classList.contains(BADGE) || badge.localName !== tag) {
+          const replacement = document.createElement(tag);
+          replacement.className = BADGE;
+          if (badge?.classList.contains(BADGE)) badge.replaceWith(replacement);
+          badge = replacement;
+        }
+        if (url && badge.href !== url) {
+          badge.href = url;
+          badge.setAttribute("aria-label", "Active: View workflow job");
         }
         if (title) {
           if (title.lastElementChild !== badge) title.append(badge);
@@ -199,6 +226,42 @@
     }
     for (const badge of document.querySelectorAll(`.${BADGE}`)) {
       if (!keep.has(badge)) badge.remove();
+    }
+    return hasActive;
+  }
+
+  async function loadJobs(state) {
+    state.jobsRequested = true;
+    const login = document.querySelector('meta[name="user-login"]')?.content;
+    if (!login) return;
+    try {
+      const response = await chrome.runtime.sendMessage({ type: "github-utils:active-jobs", login });
+      if (state.controller.signal.aborted) return;
+      if (!Array.isArray(response?.jobs)) {
+        throw new Error(response?.error ?? "The local helper did not return a job list.");
+      }
+      if (response.repository?.toLowerCase() !== state.repository.toLowerCase()) {
+        throw new Error("The local helper replied for a different repository.");
+      }
+
+      const path = `https://github.com/${state.repository}/actions/runs/`;
+      const rows = response.jobs.map(job => {
+        if (typeof job?.runId !== "string" || !/^[1-9]\d*$/.test(job.runId) ||
+            typeof job.jobId !== "string" || !/^[1-9]\d*$/.test(job.jobId)) {
+          throw new Error("The local helper returned an invalid run or job ID.");
+        }
+        const ids = new Set(typeof job.runnerId === "string" && /^[1-9]\d*$/.test(job.runnerId)
+          ? [job.runnerId] : []);
+        const names = new Set(typeof job.runnerName === "string" && job.runnerName
+          ? [job.runnerName] : []);
+        return { url: `${path}${job.runId}/job/${job.jobId}`, ids, names, selfHosted: job.selfHosted === true };
+      });
+      state.jobs = { ids: indexRows(rows, "ids"), names: indexRows(rows, "names") };
+      scheduleUpdate();
+    } catch (error) {
+      if (!state.controller.signal.aborted) {
+        console.warn("[Github-Utils] Unable to link active runner jobs.", error.message);
+      }
     }
   }
 
@@ -294,7 +357,7 @@
       active = { repository, controller: new AbortController(), source: null };
       void loadStatuses(active);
     }
-    render(rows, active?.source);
+    if (render(rows, active) && !active.jobsRequested) void loadJobs(active);
   }
 
   function scheduleUpdate() {

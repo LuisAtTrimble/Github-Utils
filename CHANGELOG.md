@@ -2,6 +2,13 @@
 
 All versioned changes to Github-Utils are recorded here, newest first.
 
+## [0.5.0] - 2026-12-14
+
+### Added
+
+- Link **Active** runners to a confirmed in-progress GitHub Actions job using an
+  optional local helper and the existing GitHub CLI login.
+
 ## [0.4.4] - 2026-12-14
 
 ### Changed

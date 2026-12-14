@@ -24,6 +24,14 @@
   margin-inline-start: 0;
 }
 
+a.github-utils-runner-status:any-link {
+  text-decoration: underline;
+}
+
+a.github-utils-runner-status:hover {
+  color: var(--fgColor-accent, #0969da);
+}
+
 .github-utils-runner-status::before {
   content: "";
   width: 8px;

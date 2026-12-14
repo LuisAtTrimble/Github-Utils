@@ -82,6 +82,33 @@ unreadable status leaves the row unchanged. **Offline** is shown only when
 GitHub explicitly reports it. Status is a snapshot from when you open the
 tab; reload the page for a fresh snapshot.
 
+### Link Active runners to workflow jobs (optional)
+
+With the local helper installed, an **Active** pill links to the in-progress
+job when the GitHub Actions Jobs API identifies one matching runner in the
+current repository. When a runner ID is unavailable, the job must request the
+`self-hosted` label and match the runner by a unique name. If the runner is busy
+elsewhere, the match is ambiguous, or the helper cannot read the jobs, the status
+remains plain text.
+
+On macOS, sign in to `gh` on `github.com` with the same account as your browser.
+Run the following from the checkout, substituting the extension ID shown by
+Developer mode on your browser's extensions page:
+
+```sh
+python3 native/actions_jobs.py --install \
+  "$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts" \
+  YOUR_EXTENSION_ID
+```
+
+Dia on macOS uses the same native messaging directory as Google Chrome. Reload
+the extension and refresh the runners tab. Run the installer again if you move
+the extension, change its ID, or update the helper.
+
+The extension uses the `nativeMessaging` permission to reach this helper.
+The helper makes read-only GitHub REST API requests via `gh`; the extension
+does not receive or store the CLI's credentials.
+
 ## Labels slash command
 
 When writing or editing a PR description, comment, or review comment, type `/`
@@ -115,12 +142,12 @@ cached per repository until the page is reloaded. Use **Refresh** to reload it;
 loading failures show **Retry**. Closing the picker cancels unfinished loading.
 
 Only `github.com` is supported. Requests go only to the repository's own GitHub
-commit-list metadata, tags, labels, native slash-command menu, and runner
-settings pages.
+commit-list metadata, tags, labels, native slash-command menu, runner settings
+pages, and (via the optional local helper) GitHub Actions API.
 A small page-world content script controls GitHub's existing menu; label loading
 and draft insertion remain in the extension's isolated content script. The
-extension collects no data, sends nothing to third parties, and needs no API
-token or extra permissions. It has no toolbar popup or settings page.
+extension sends nothing to third parties and does not store API credentials.
+It has no toolbar popup or settings page.
 
 After editing the extension, click its **Reload** button in `chrome://extensions`
 and refresh the GitHub page.
