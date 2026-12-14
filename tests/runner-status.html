@@ -259,7 +259,7 @@
       ${row("visible-name", "101")}${row("name-match")}${row("wrong-runner", "103")}
       ${row("ambiguous-job")}${row("other-job", "106")}${row("hosted-name")}${row("idle")}
     </ul>`;
-    respond = () => settings(`<ul>
+    const activeSettings = () => settings(`<ul>
       ${sourceRow("settings-name", "101", "<span role=status>Active</span>")}
       <li><div data-runner-name>name-match</div><span role=status>Active</span></li>
       ${sourceRow("wrong-runner", "103", "<span role=status>Active</span>")}
@@ -283,8 +283,15 @@
       job("idle", "108", "308"),
     ];
     respondJobs = () => ({ repository, jobs });
+    let finishSettings;
+    respond = () => new Promise(resolve => { finishSettings = resolve; });
     await navigate(selfHosted);
-    assert(jobCalls.length === 1 && jobCalls[0].login === login.content, "Incorrect job lookup");
+    assert(jobCalls.length === 1 && jobCalls[0].login === login.content,
+      "Job lookup waited for the Settings response");
+    status("name-match");
+    finishSettings(activeSettings());
+    respond = activeSettings;
+    await wait();
     for (const [name, id] of [["visible-name", "301"], ["name-match", "302"]]) {
       status(name, "Active");
       const link = main.querySelector(`#${name} a${badge}`);

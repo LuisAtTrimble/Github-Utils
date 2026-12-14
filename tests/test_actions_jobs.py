@@ -1,4 +1,5 @@
 import unittest
+from threading import Barrier
 from unittest.mock import Mock
 
 from native.actions_jobs import LookupError, read_active_jobs
@@ -35,6 +36,23 @@ class ActiveJobsTest(unittest.TestCase):
         with self.assertRaisesRegex(LookupError, "Invalid GitHub repository"):
             read_active_jobs({**REQUEST, "repository": "example-owner/.."}, api)
         api.assert_not_called()
+
+    def test_reads_different_runs_concurrently(self):
+        both_started = Barrier(2, timeout=3)
+
+        def api(endpoint):
+            if endpoint == "user":
+                return {"login": "example_user"}
+            if endpoint == RUNS:
+                return {"total_count": 2, "workflow_runs": [{"id": 201}, {"id": 202}]}
+            run_id = int(endpoint.split("/runs/")[1].split("/")[0])
+            both_started.wait()
+            return {"total_count": 1, "jobs": [
+                {"id": run_id + 100, "run_id": run_id, "status": "in_progress",
+                 "runner_id": run_id - 100, "runner_name": "example-runner", "labels": ["self-hosted"]}
+            ]}
+
+        self.assertEqual({job["runId"] for job in read_active_jobs(REQUEST, api)}, {"201", "202"})
 
     def test_reject_incomplete_job_snapshot(self):
         api = Mock(side_effect={

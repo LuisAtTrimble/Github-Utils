@@ -2,6 +2,13 @@
 
 All versioned changes to Github-Utils are recorded here, newest first.
 
+## [0.5.1] - 2026-12-14
+
+### Changed
+
+- Start runner status and workflow job lookups together, and fetch jobs for
+  different workflow runs in parallel to show Active links sooner.
+
 ## [0.5.0] - 2026-12-14
 
 ### Added

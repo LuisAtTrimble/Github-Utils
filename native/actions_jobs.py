@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,7 @@ import time
 HOST = "com.github_utils.actions_jobs"
 MAX_RUNS = 20
 MAX_JOBS_PER_RUN = 500
+MAX_PARALLEL_RUNS = 4
 MAX_REPLY = 1024 * 1024
 REPO = re.compile(r"[a-z0-9][a-z0-9-]{0,38}/[a-z0-9_.-]{1,100}", re.ASCII | re.IGNORECASE)
 LOGIN = re.compile(r"[a-z0-9][a-z0-9_-]{0,38}", re.ASCII | re.IGNORECASE)
@@ -47,6 +49,41 @@ def api_reader(gh):
     return api
 
 
+def read_run_jobs(actions, run_id, api):
+    endpoint = f"{actions}/runs/{run_id}/jobs?filter=latest&per_page=100"
+    first = api(f"{endpoint}&page=1")
+    count = first["total_count"]
+    if count > MAX_JOBS_PER_RUN:
+        raise LookupError(f"A workflow run has more than {MAX_JOBS_PER_RUN} jobs.")
+    entries = list(first["jobs"])
+    for page in range(2, (count + 99) // 100 + 1):
+        batch = api(f"{endpoint}&page={page}")
+        if count != batch["total_count"]:
+            raise LookupError("The workflow job list changed during lookup.")
+        entries.extend(batch["jobs"])
+    if len(entries) != count or len({job["id"] for job in entries}) != count:
+        raise LookupError("GitHub returned an incomplete workflow job list.")
+
+    jobs = []
+    for job in entries:
+        if job["status"] != "in_progress":
+            continue
+        job_id, runner_name, runner_id = job["id"], job["runner_name"], job["runner_id"]
+        if type(job_id) is not int or job_id < 1 or job["run_id"] != run_id:
+            raise LookupError("GitHub returned an invalid workflow job ID.")
+        if not isinstance(runner_name, str) or not runner_name.strip():
+            runner_name = None
+        if type(runner_id) is not int or runner_id < 1:
+            runner_id = None
+        if runner_name is None and runner_id is None:
+            continue
+        self_hosted = any(label.lower() == "self-hosted" for label in job["labels"])
+        jobs.append({"runnerId": str(runner_id) if runner_id else None,
+                     "runnerName": runner_name, "runId": str(run_id), "jobId": str(job_id),
+                     "selfHosted": self_hosted})
+    return jobs
+
+
 def read_active_jobs(request, api):
     repo = request.get("repository")
     login = request.get("login")
@@ -62,43 +99,15 @@ def read_active_jobs(request, api):
     runs = listing["workflow_runs"]
     if listing["total_count"] > MAX_RUNS:
         raise LookupError(f"More than {MAX_RUNS} workflow runs are in progress.")
-    if len(runs) != listing["total_count"] or len({run["id"] for run in runs}) != len(runs):
+    run_ids = [run["id"] for run in runs]
+    if any(type(run_id) is not int or run_id < 1 for run_id in run_ids):
+        raise LookupError("GitHub returned an invalid workflow run ID.")
+    if len(run_ids) != listing["total_count"] or len(set(run_ids)) != len(run_ids):
         raise LookupError("GitHub returned an incomplete workflow run list.")
 
-    jobs = []
-    for run in runs:
-        run_id = run["id"]
-        if type(run_id) is not int or run_id < 1:
-            raise LookupError("GitHub returned an invalid workflow run ID.")
-        endpoint = f"{actions}/runs/{run_id}/jobs?filter=latest&per_page=100"
-        first = api(f"{endpoint}&page=1")
-        count = first["total_count"]
-        if count > MAX_JOBS_PER_RUN:
-            raise LookupError(f"A workflow run has more than {MAX_JOBS_PER_RUN} jobs.")
-        entries = list(first["jobs"])
-        for page in range(2, (count + 99) // 100 + 1):
-            batch = api(f"{endpoint}&page={page}")
-            if count != batch["total_count"]:
-                raise LookupError("The workflow job list changed during lookup.")
-            entries.extend(batch["jobs"])
-        if len(entries) != count or len({job["id"] for job in entries}) != count:
-            raise LookupError("GitHub returned an incomplete workflow job list.")
-        for job in entries:
-            if job["status"] != "in_progress":
-                continue
-            job_id, runner_name, runner_id = job["id"], job["runner_name"], job["runner_id"]
-            if type(job_id) is not int or job_id < 1 or job["run_id"] != run_id:
-                raise LookupError("GitHub returned an invalid workflow job ID.")
-            if not isinstance(runner_name, str) or not runner_name.strip():
-                runner_name = None
-            if type(runner_id) is not int or runner_id < 1:
-                runner_id = None
-            if runner_name is None and runner_id is None:
-                continue
-            self_hosted = any(label.lower() == "self-hosted" for label in job["labels"])
-            jobs.append({"runnerId": str(runner_id) if runner_id else None,
-                         "runnerName": runner_name, "runId": str(run_id), "jobId": str(job_id),
-                         "selfHosted": self_hosted})
+    with ThreadPoolExecutor(max_workers=MAX_PARALLEL_RUNS) as pool:
+        results = pool.map(lambda run_id: read_run_jobs(actions, run_id, api), run_ids)
+        jobs = [job for result in results for job in result]
     if jobs and api("user")["login"].lower() != login.lower():
         raise LookupError("The GitHub CLI account changed during lookup.")
     return jobs

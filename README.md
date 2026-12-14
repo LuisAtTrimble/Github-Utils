@@ -89,7 +89,8 @@ job when the GitHub Actions Jobs API identifies one matching runner in the
 current repository. When a runner ID is unavailable, the job must request the
 `self-hosted` label and match the runner by a unique name. If the runner is busy
 elsewhere, the match is ambiguous, or the helper cannot read the jobs, the status
-remains plain text.
+remains plain text. The status and job lookups start together; statuses can
+appear before their job links are ready.
 
 On macOS, sign in to `gh` on `github.com` with the same account as your browser.
 Run the following from the checkout, substituting the extension ID shown by

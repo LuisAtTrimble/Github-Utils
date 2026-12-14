@@ -183,7 +183,6 @@
 
   function render(rows, state) {
     const keep = new Set();
-    let hasActive = false;
     if (state?.source) {
       const visible = { ids: indexRows(rows, "ids"), names: indexRows(rows, "names") };
       for (const row of rows) {
@@ -192,7 +191,6 @@
         const status = match?.status;
         if (!status) continue;
 
-        hasActive ||= status === "Active";
         const name = row.names.values().next().value;
         const title = name.closest(LIST_TITLE);
         const inside = name.matches("h3, h4, th, td, [role='rowheader']");
@@ -227,13 +225,10 @@
     for (const badge of document.querySelectorAll(`.${BADGE}`)) {
       if (!keep.has(badge)) badge.remove();
     }
-    return hasActive;
   }
 
-  async function loadJobs(state) {
+  async function loadJobs(state, login) {
     state.jobsRequested = true;
-    const login = document.querySelector('meta[name="user-login"]')?.content;
-    if (!login) return;
     try {
       const response = await chrome.runtime.sendMessage({ type: "github-utils:active-jobs", login });
       if (state.controller.signal.aborted) return;
@@ -357,7 +352,11 @@
       active = { repository, controller: new AbortController(), source: null };
       void loadStatuses(active);
     }
-    if (render(rows, active) && !active.jobsRequested) void loadJobs(active);
+    if (active && !active.jobsRequested) {
+      const login = document.querySelector('meta[name="user-login"]')?.content;
+      if (login) void loadJobs(active, login);
+    }
+    render(rows, active);
   }
 
   function scheduleUpdate() {
