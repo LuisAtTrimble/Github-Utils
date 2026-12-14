@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <meta name="octolytics-dimension-repository_nwo" content="example-owner/example-repository">
 <title>Synthetic self-hosted runner status fixtures</title>
+<link rel="stylesheet" href="../styles.css">
 <main></main>
 <pre id="result">RUNNING</pre>
 <script type="module">
@@ -106,6 +107,18 @@
     status("renamed", "Idle");
     status("unique", "Active");
     status("offline", "Offline");
+    for (const [name, themeColor] of [
+      ["renamed", "--fgColor-success"],
+      ["unique", "--fgColor-attention"],
+      ["offline", "--fgColor-muted"],
+    ]) {
+      const label = main.querySelector(`#${name} ${badge}`);
+      label.style.setProperty(themeColor, "rgb(10, 20, 30)");
+      const dot = getComputedStyle(label, "::before");
+      assert(dot.content === '""' && dot.backgroundColor === "rgb(10, 20, 30)",
+        `${name}: missing dot or wrong GitHub theme color`);
+      label.style.removeProperty(themeColor);
+    }
     for (const name of ["old-name", "unknown", "wrong-id", "shared", "shared-id",
       "duplicate-1", "duplicate-2", "unlisted", "custom-label", "conflicting"]) status(name);
     assert(warnings.length === 0, "Unexpected warning for readable settings");

@@ -176,6 +176,8 @@
           else name.after(badge);
         }
         if (badge.textContent !== status) badge.textContent = status;
+        const statusKey = status.toLowerCase();
+        if (badge.dataset.status !== statusKey) badge.dataset.status = statusKey;
         keep.add(badge);
       }
     }

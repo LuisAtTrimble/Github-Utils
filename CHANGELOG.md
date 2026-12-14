@@ -2,6 +2,13 @@
 
 All versioned changes to Github-Utils are recorded here, newest first.
 
+## [0.4.2] - 2026-12-14
+
+### Changed
+
+- Add a theme-aware dot before each runner status, matching GitHub's runner
+  settings colors.
+
 ## [0.4.1] - 2026-12-14
 
 ### Fixed

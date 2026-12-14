@@ -3,10 +3,29 @@
 }
 
 .github-utils-runner-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-inline-start: 8px;
   color: var(--fgColor-muted, #59636e);
   font-size: 12px;
   font-weight: 400;
+}
+
+.github-utils-runner-status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--github-utils-runner-dot, var(--fgColor-muted, #59636e));
+}
+
+.github-utils-runner-status[data-status="idle"] {
+  --github-utils-runner-dot: var(--fgColor-success, #1a7f37);
+}
+
+.github-utils-runner-status[data-status="active"] {
+  --github-utils-runner-dot: var(--fgColor-attention, #9a6700);
 }
 
 .github-utils-commit-tags {
