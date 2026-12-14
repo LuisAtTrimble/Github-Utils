@@ -10,6 +10,7 @@
   const PRIMARY_TEXT = 'h3, h4, th[scope="row"], [role="rowheader"], strong, .text-bold, .ListItem-title';
   const STATUS = '[data-runner-status], [data-testid="runner-status"], [role="status"]';
   const BADGE = "github-utils-runner-status";
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const STATUSES = new Map([
     ["idle", "Idle"],
     ["active", "Active"],
@@ -202,18 +203,37 @@
         const tag = url ? "a" : "span";
         let badge = title ? title.querySelector(`:scope > .${BADGE}`)
           : inside ? name.lastElementChild : name.nextElementSibling;
-        if (!badge?.classList.contains(BADGE) || badge.localName !== tag) {
+        const existing = badge?.classList.contains(BADGE);
+        const wasLoading = existing && badge.dataset.status === "loading";
+        const label = existing ? badge.firstElementChild : null;
+        if (!existing || badge.localName !== tag) {
           const replacement = document.createElement(tag);
           replacement.className = BADGE;
-          if (badge?.classList.contains(BADGE)) badge.replaceWith(replacement);
+          if (existing) {
+            // Preserve a text reveal already in progress when the job link arrives.
+            if (label) replacement.append(label);
+            badge.replaceWith(replacement);
+          }
           badge = replacement;
         }
         if (url && badge.href !== url) {
           badge.href = url;
           badge.setAttribute("aria-label", "Active: View workflow job");
         }
-        const text = status ?? "";
-        if (badge.textContent !== text) badge.textContent = text;
+        if (status) {
+          const text = label ?? document.createElement("span");
+          if (!label) {
+            text.className = `${BADGE}-text`;
+            badge.append(text);
+            if (wasLoading && !reducedMotion.matches) {
+              text.animate([
+                { inlineSize: "0px", marginInlineStart: "0px", opacity: 0, overflow: "clip" },
+                { inlineSize: "max-content", marginInlineStart: "4px", opacity: 1, overflow: "clip" },
+              ], { duration: 200, easing: "ease-out" });
+            }
+          }
+          if (text.textContent !== status) text.textContent = status;
+        }
         const statusKey = status?.toLowerCase() ?? "loading";
         if (badge.dataset.status !== statusKey) {
           badge.dataset.status = statusKey;

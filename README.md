@@ -81,8 +81,8 @@ by an exact name that is unique in both lists. A missing, ambiguous, or
 unreadable status leaves the row unchanged. **Offline** is shown only when
 GitHub explicitly reports it. Status is a snapshot from when you open the
 tab; reload the page for a fresh snapshot. While statuses load, a dot-only
-placeholder cycles through the status colors, or stays still if reduced motion
-is enabled.
+placeholder cycles through the status colors. When the status arrives, the
+dot slides aside to reveal the text. Reduced motion disables both animations.
 
 ### Link Active runners to workflow jobs (optional)
 

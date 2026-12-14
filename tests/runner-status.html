@@ -42,7 +42,7 @@
     </li>`;
   }
 
-  const wait = () => new Promise(resolve => setTimeout(resolve, 180));
+  const wait = (ms = 180) => new Promise(resolve => setTimeout(resolve, ms));
   async function navigate(path) {
     location.href = new URL(path, origin).href;
     document.dispatchEvent(new Event("turbo:load"));
@@ -252,10 +252,34 @@
     status("scale-set");
     respond = () => nativeSettings(repository);
     finishNativeSettings(respond());
-    await wait();
+    await wait(60);
     status("organization-runner", "Idle");
     status("scale-set");
     const pill = hydratedTitle.querySelector(badge);
+    const text = pill.firstElementChild;
+    const reveal = text.getAnimations()[0];
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      assert(!reveal && getComputedStyle(text).opacity === "1", "Text animated with reduced motion");
+    } else {
+      assert(reveal, "Status text did not animate in");
+      reveal.pause();
+      const sample = progress => {
+        reveal.currentTime = reveal.effect.getTiming().duration * progress;
+        const style = getComputedStyle(text);
+        const { left, width } = text.getBoundingClientRect();
+        return { width, opacity: Number(style.opacity),
+          dotOffset: left - pill.getBoundingClientRect().left - parseFloat(style.marginInlineStart) - 8 };
+      };
+      const start = sample(0);
+      const middle = sample(0.5);
+      const end = sample(0.99);
+      assert(start.width === 0 && start.opacity === 0 &&
+        middle.width > start.width && middle.width < end.width && middle.opacity > 0 && middle.opacity < 1,
+        "Status text did not smoothly expand and fade in");
+      assert(start.dotOffset - end.dotOffset >= 8 && middle.dotOffset < start.dotOffset,
+        "The dot did not slide left as the text appeared");
+      reveal.finish();
+    }
     assert(!pill.hasAttribute("aria-label") && getComputedStyle(pill, "::before").animationName === "none",
       "Resolved status kept the loading label or animation");
     assert(pill === hydratedTitle.lastElementChild && pill.previousElementSibling.matches('[data-component="Label"]'),
@@ -367,6 +391,22 @@
     status("name-match", "Active");
     assert(!main.querySelector(`a${badge}`) && warnings.at(-1)?.includes("not installed"),
       "Unavailable native helper did not leave statuses intact");
+
+    await navigate(listPath);
+    let finishJobs;
+    respondJobs = () => new Promise(resolve => { finishJobs = resolve; });
+    respond = () => new Promise(resolve => { finishSettings = resolve; });
+    await navigate(selfHosted);
+    finishSettings(activeSettings());
+    await wait(60);
+    const activeText = main.querySelector(`#name-match span${badge}`).firstElementChild;
+    const activeReveal = activeText.getAnimations()[0];
+    activeReveal?.pause();
+    finishJobs({ repository, jobs });
+    await wait();
+    const activeLink = main.querySelector(`#name-match a${badge}`);
+    assert(activeLink?.firstElementChild === activeText && activeText.getAnimations()[0] === activeReveal,
+      "A late job link interrupted the status text reveal");
 
     document.querySelector("#result").textContent = "PASS: synthetic runner status fixtures";
   } catch (error) {

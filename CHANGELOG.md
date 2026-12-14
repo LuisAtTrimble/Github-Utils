@@ -2,6 +2,12 @@
 
 All versioned changes to Github-Utils are recorded here, newest first.
 
+## [0.5.4] - 2026-12-14
+
+### Changed
+
+- Reveal the status text as the loading dot slides to the start of the pill.
+
 ## [0.5.3] - 2026-12-14
 
 ### Fixed

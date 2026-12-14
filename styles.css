@@ -5,9 +5,10 @@
 .github-utils-runner-status {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
   box-sizing: border-box;
   min-height: 20px;
+  min-inline-size: 46px;
   margin-inline-start: 8px;
   padding: 0 6px;
   border: 1px solid var(--borderColor-default, #d1d9e0);
@@ -34,6 +35,7 @@ a.github-utils-runner-status:hover {
 
 .github-utils-runner-status::before {
   content: "";
+  flex-shrink: 0;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -48,9 +50,10 @@ a.github-utils-runner-status:hover {
   --github-utils-runner-dot: var(--fgColor-attention, #9a6700);
 }
 
-.github-utils-runner-status[data-status="loading"] {
-  justify-content: center;
-  min-inline-size: 46px;
+.github-utils-runner-status-text {
+  inline-size: max-content;
+  interpolate-size: allow-keywords;
+  margin-inline-start: 4px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
