@@ -48,6 +48,23 @@ a.github-utils-runner-status:hover {
   --github-utils-runner-dot: var(--fgColor-attention, #9a6700);
 }
 
+.github-utils-runner-status[data-status="loading"] {
+  justify-content: center;
+  min-inline-size: 46px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .github-utils-runner-status[data-status="loading"]::before {
+    animation: github-utils-runner-status-loading 2s ease-in-out infinite;
+  }
+}
+
+@keyframes github-utils-runner-status-loading {
+  0%, 100% { background-color: var(--fgColor-muted, #59636e); }
+  25% { background-color: var(--fgColor-success, #1a7f37); }
+  75% { background-color: var(--fgColor-attention, #9a6700); }
+}
+
 .github-utils-commit-tags {
   display: inline-flex;
   align-items: center;

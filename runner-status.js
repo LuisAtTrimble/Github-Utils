@@ -183,13 +183,14 @@
 
   function render(rows, state) {
     const keep = new Set();
-    if (state?.source) {
-      const visible = { ids: indexRows(rows, "ids"), names: indexRows(rows, "names") };
+    if (state?.source || state?.statusesPending) {
+      const visible = state.source && { ids: indexRows(rows, "ids"), names: indexRows(rows, "names") };
       for (const row of rows) {
         if (row.names.size !== 1) continue;
-        const match = matchRunner(row, visible, state.source);
+        const match = visible && matchRunner(row, visible, state.source);
         const status = match?.status;
-        if (!status) continue;
+        const loading = !status && state.statusesPending;
+        if (!status && !loading) continue;
 
         const name = row.names.values().next().value;
         const title = name.closest(LIST_TITLE);
@@ -216,9 +217,19 @@
           if (inside) name.append(badge);
           else name.after(badge);
         }
-        if (badge.textContent !== status) badge.textContent = status;
-        const statusKey = status.toLowerCase();
-        if (badge.dataset.status !== statusKey) badge.dataset.status = statusKey;
+        const text = status ?? "";
+        if (badge.textContent !== text) badge.textContent = text;
+        const statusKey = status?.toLowerCase() ?? "loading";
+        if (badge.dataset.status !== statusKey) {
+          badge.dataset.status = statusKey;
+          if (loading) {
+            badge.setAttribute("role", "img");
+            badge.setAttribute("aria-label", "Loading runner status");
+          } else {
+            badge.removeAttribute("role");
+            if (!url) badge.removeAttribute("aria-label");
+          }
+        }
         keep.add(badge);
       }
     }
@@ -329,11 +340,13 @@
       }
       signal.throwIfAborted();
       state.source = { ids: indexRows(rows, "ids"), names: indexRows(rows, "names") };
-      scheduleUpdate();
     } catch (error) {
       if (!state.controller.signal.aborted) {
         console.warn("[Github-Utils] Unable to read runner statuses.", error.message);
       }
+    } finally {
+      state.statusesPending = false;
+      if (!state.controller.signal.aborted) scheduleUpdate();
     }
   }
 
@@ -349,7 +362,7 @@
     const main = document.querySelector("main");
     const rows = main ? readRows(main, repository, new URL(location.href)) : [];
     if (rows.length && !active) {
-      active = { repository, controller: new AbortController(), source: null };
+      active = { repository, controller: new AbortController(), source: null, statusesPending: true };
       void loadStatuses(active);
     }
     if (active && !active.jobsRequested) {

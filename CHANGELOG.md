@@ -2,6 +2,13 @@
 
 All versioned changes to Github-Utils are recorded here, newest first.
 
+## [0.5.2] - 2026-12-14
+
+### Added
+
+- Show a dot-only placeholder while runner statuses load. It cycles through
+  the status colors and respects reduced-motion preferences.
+
 ## [0.5.1] - 2026-12-14
 
 ### Changed

@@ -137,8 +137,12 @@
     status("rerendered");
     assert(calls.length === 2, "Changing to the GitHub-hosted tab fetched settings");
 
-    respond = () => new Response("", { status: 404 });
+    let denySettings;
+    respond = () => new Promise(resolve => { denySettings = resolve; });
     await navigate(selfHosted);
+    assert(main.querySelector(`#rerendered ${badge}[data-status="loading"]`), "Missing loading pill before access failure");
+    denySettings(new Response("", { status: 404 }));
+    await wait();
     status("rerendered");
     assert(warnings.at(-1)?.includes("HTTP 404"), "Access failure was not surfaced");
 
@@ -162,7 +166,9 @@
     respond = () => new Promise(resolve => { finish = resolve; });
     await navigate(selfHosted);
     const pending = calls.at(-1).options.signal;
+    assert(main.querySelector(`#rerendered ${badge}[data-status="loading"]`), "Missing loading pill");
     await navigate(listPath);
+    status("rerendered");
     assert(pending.aborted, "Navigation away did not cancel the request");
     respond = () => settings(`<ul>${sourceRow("rerendered", "101",
       '<span><svg class="octicon-dot-fill"></svg>Active</span>')}</ul>`);
@@ -206,12 +212,36 @@
     status("organization-runner");
     assert(warnings.at(-1)?.includes("expected runner settings"), "Wrong Settings tab was accepted");
     await navigate(listPath);
-    respond = () => nativeSettings(repository);
+    let finishNativeSettings;
+    respond = () => new Promise(resolve => { finishNativeSettings = resolve; });
     await navigate(selfHosted);
+    const title = main.querySelector("#organization-runner [data-listview-item-title-container]");
+    const placeholder = title.querySelector(`${badge}[data-status="loading"]`);
+    assert(placeholder && placeholder === title.lastElementChild &&
+      placeholder.getAttribute("aria-label") === "Loading runner status" && !placeholder.textContent,
+      "Expected an accessible dot-only placeholder after the native labels");
+    const dot = () => getComputedStyle(placeholder, "::before");
+    assert(dot().width === "8px" && dot().borderRadius === "50%", "Loading indicator is not a circle");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      assert(dot().animationName === "none", "Loading indicator ignores reduced motion");
+    } else {
+      const animation = placeholder.getAnimations({ subtree: true })[0];
+      assert(animation, "Loading dot does not animate");
+      animation.pause();
+      for (const [time, color] of [[0, "rgb(89, 99, 110)"], [500, "rgb(26, 127, 55)"], [1500, "rgb(154, 103, 0)"]]) {
+        animation.currentTime = time;
+        assert(dot().backgroundColor === color, `Loading dot has the wrong color at ${time}ms`);
+      }
+    }
+    status("scale-set");
+    respond = () => nativeSettings(repository);
+    finishNativeSettings(respond());
+    await wait();
     status("organization-runner", "Idle");
     status("scale-set");
-    const title = main.querySelector("#organization-runner [data-listview-item-title-container]");
     const pill = title.querySelector(badge);
+    assert(!pill.hasAttribute("aria-label") && getComputedStyle(pill, "::before").animationName === "none",
+      "Resolved status kept the loading label or animation");
     assert(pill === title.lastElementChild && pill.previousElementSibling.matches('[data-component="Label"]'),
       "Status pill is not after the native labels");
     const style = getComputedStyle(pill);
@@ -288,7 +318,8 @@
     await navigate(selfHosted);
     assert(jobCalls.length === 1 && jobCalls[0].login === login.content,
       "Job lookup waited for the Settings response");
-    status("name-match");
+    assert(main.querySelector(`#name-match span${badge}[data-status="loading"]`) &&
+      !main.querySelector(`#name-match a${badge}`), "A job appeared before its status was confirmed");
     finishSettings(activeSettings());
     respond = activeSettings;
     await wait();
