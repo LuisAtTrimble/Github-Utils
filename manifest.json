@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Github-Utils",
-  "version": "0.3.5",
-  "description": "Recent timestamp colors, commit tag popovers, and a Labels slash command for GitHub pull requests.",
+  "version": "0.4.0",
+  "description": "Recent timestamp colors, commit tag popovers, a Labels slash command, and self-hosted runner status on GitHub.",
   "content_scripts": [
     {
       "matches": ["https://github.com/*"],
-      "js": ["content.js", "commit-tags.js", "label-command.js"],
+      "js": ["content.js", "commit-tags.js", "label-command.js", "runner-status.js"],
       "css": ["styles.css"],
       "run_at": "document_idle"
     },

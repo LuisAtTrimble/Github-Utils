@@ -1,0 +1,269 @@
+(() => {
+  "use strict";
+
+  const REPOSITORY_META = 'meta[name="octolytics-dimension-repository_nwo"]';
+  const ROW = '[data-testid="runner-row"], .Box-row, tr, [role="row"], li, [role="listitem"]';
+  const NAME = '[data-runner-name], [data-testid="runner-name"]';
+  const PRIMARY_TEXT = 'h3, h4, th[scope="row"], [role="rowheader"], strong, .text-bold, .ListItem-title';
+  const STATUS = '[data-runner-status], [data-testid="runner-status"], [role="status"]';
+  const BADGE = "github-utils-runner-status";
+  const STATUSES = new Map([
+    ["idle", "Idle"],
+    ["active", "Active"],
+    ["offline", "Offline"],
+  ]);
+  let active = null;
+  let scheduled = false;
+
+  function getRepository() {
+    const repository = document.querySelector(REPOSITORY_META)?.content;
+    const tabs = new URLSearchParams(location.search).getAll("tab");
+    return repository &&
+      /^[\w.-]+\/[\w.-]+$/.test(repository) &&
+      location.origin === "https://github.com" &&
+      location.pathname.replace(/\/$/, "").toLowerCase() ===
+        `/${repository}/actions/runners`.toLowerCase() &&
+      tabs.length === 1 && tabs[0] === "self-hosted"
+      ? repository
+      : null;
+  }
+
+  function elementsIn(row, selector) {
+    return [...row.querySelectorAll(selector)].filter(element => element.closest(ROW) === row);
+  }
+
+  function getText(element) {
+    return [...element.childNodes].map(node =>
+      node.nodeType === Node.ELEMENT_NODE && node.classList.contains(BADGE)
+        ? ""
+        : node.textContent,
+    ).join("").trim();
+  }
+
+  function getStatus(row) {
+    const fields = elementsIn(row, STATUS);
+    if (row.hasAttribute("data-runner-status")) fields.unshift(row);
+    if (!fields.length && row instanceof HTMLTableRowElement) {
+      const headings = row.closest("table")?.tHead?.rows[0]?.cells ?? [];
+      const columns = [...headings].filter(cell => getText(cell) === "Status");
+      if (columns.length === 1 &&
+          [...headings].every(cell => cell.colSpan === 1) &&
+          [...row.cells].every(cell => cell.colSpan === 1) &&
+          row.cells[columns[0].cellIndex]) {
+        fields.push(row.cells[columns[0].cellIndex]);
+      }
+    }
+    if (!fields.length) {
+      // An indicator can identify a status; a chip with the same text may be a custom label.
+      fields.push(...elementsIn(row,
+        'span:has(> svg.octicon-dot-fill, > svg.octicon-circle-slash), ' +
+        'div:has(> svg.octicon-dot-fill, > svg.octicon-circle-slash)',
+      )
+        .filter(field => !field.closest('.Label, a, button, [role="menu"]') &&
+          STATUSES.has(getText(field).toLowerCase())));
+    }
+    const values = new Set(fields.map(field => STATUSES.get(
+      (field.getAttribute("data-runner-status") ?? getText(field)).trim().toLowerCase(),
+    )));
+    return values.size === 1 ? values.values().next().value : undefined;
+  }
+
+  function readRows(main, repository, pageUrl, settings = false) {
+    const base = `/${repository}`.toLowerCase();
+    const detailPaths = [`${base}/actions/runners/`, `${base}/settings/actions/runners/`];
+    const rows = [];
+    for (const row of main.querySelectorAll(ROW)) {
+      const ids = new Set();
+      const rowId = row.getAttribute("data-runner-id")?.trim();
+      if (rowId) ids.add(rowId);
+      const links = elementsIn(row, "a[href]");
+      const details = links.filter(link => {
+        const href = link.getAttribute("href");
+        if (!URL.canParse(href, pageUrl)) return false;
+        const url = new URL(href, pageUrl);
+        const path = url.pathname.toLowerCase().replace(/\/$/, "");
+        const prefix = detailPaths.find(candidate => path.startsWith(candidate));
+        const id = prefix && path.slice(prefix.length);
+        if (url.origin !== pageUrl.origin || !id || !/^\d+$/.test(id)) return false;
+        ids.add(id);
+        return true;
+      });
+
+      const explicitNames = elementsIn(row, NAME);
+      const runnerLabel = elementsIn(row, '.Label, [data-testid="runner-label"]')
+        .some(label => getText(label) === "self-hosted");
+      if (!ids.size && !explicitNames.length && !runnerLabel) continue;
+
+      const nameFields = explicitNames.length ? explicitNames
+        : details.length ? details
+        : elementsIn(row, PRIMARY_TEXT).filter(element => !element.closest(STATUS));
+      const names = new Map();
+      for (const element of nameFields) {
+        const name = element.getAttribute("data-runner-name")?.trim() || getText(element);
+        if (name) names.set(name, element);
+      }
+      rows.push({ ids, names, status: settings ? getStatus(row) : undefined });
+    }
+    return rows;
+  }
+
+  function indexRows(rows, field) {
+    const index = new Map();
+    for (const row of rows) {
+      for (const key of row[field].keys()) {
+        // Keep duplicates ambiguous, even if a duplicate has no recognized status.
+        index.set(key, index.has(key) ? null : row);
+      }
+    }
+    return index;
+  }
+
+  function matchStatus(row, visible, source) {
+    if (row.ids.size > 1) return;
+    const id = row.ids.values().next().value;
+    if (id && visible.ids.get(id) !== row) return;
+    if (id && source.ids.has(id)) {
+      const match = source.ids.get(id);
+      return match?.ids.size === 1 ? match.status : undefined;
+    }
+
+    if (row.names.size !== 1) return;
+    const name = row.names.keys().next().value;
+    if (visible.names.get(name) !== row) return;
+    const match = source.names.get(name);
+    if (match?.names.size !== 1 || match.ids.size > 1) return;
+
+    // A name cannot claim a settings row that already has an ID match elsewhere.
+    const sourceId = match.ids.values().next().value;
+    if (!sourceId || (!id && !visible.ids.has(sourceId))) return match.status;
+  }
+
+  function render(rows, source) {
+    const keep = new Set();
+    if (source) {
+      const visible = { ids: indexRows(rows, "ids"), names: indexRows(rows, "names") };
+      for (const row of rows) {
+        if (row.names.size !== 1) continue;
+        const status = matchStatus(row, visible, source);
+        if (!status) continue;
+
+        const name = row.names.values().next().value;
+        const inside = name.matches("h3, h4, th, td, [role='rowheader']");
+        let badge = inside ? name.lastElementChild : name.nextElementSibling;
+        if (!badge?.classList.contains(BADGE)) {
+          badge = document.createElement("span");
+          badge.className = BADGE;
+          if (inside) name.append(badge);
+          else name.after(badge);
+        }
+        if (badge.textContent !== status) badge.textContent = status;
+        keep.add(badge);
+      }
+    }
+    for (const badge of document.querySelectorAll(`.${BADGE}`)) {
+      if (!keep.has(badge)) badge.remove();
+    }
+  }
+
+  function nextSettingsPage(main, url) {
+    const links = main.querySelectorAll(
+      'a[rel~="next"][href], .pagination a[href], nav[aria-label="Pagination"] a[href]',
+    );
+    const next = new Set();
+    for (const link of links) {
+      if (link.getAttribute("aria-disabled") === "true" ||
+          (!link.relList.contains("next") &&
+            !/^next(?: page)?$/i.test(link.getAttribute("aria-label") || getText(link)))) continue;
+      const destination = new URL(link.getAttribute("href"), url);
+      if (destination.origin !== url.origin || destination.pathname !== url.pathname) {
+        throw new Error("Unexpected runner settings pagination link.");
+      }
+      destination.hash = "";
+      next.add(destination.href);
+    }
+    if (next.size > 1) throw new Error("Ambiguous runner settings pagination.");
+    const href = next.values().next().value;
+    return href ? new URL(href) : null;
+  }
+
+  async function loadStatuses(state) {
+    const signal = AbortSignal.any([state.controller.signal, AbortSignal.timeout(20_000)]);
+    const visited = new Set();
+    const rows = [];
+    let url = new URL(`/${state.repository}/settings/actions/runners`, location.origin);
+    try {
+      while (url) {
+        if (visited.has(url.href)) throw new Error("Repeated runner settings page.");
+        visited.add(url.href);
+        const response = await fetch(url, {
+          credentials: "same-origin",
+          redirect: "error",
+          cache: "no-store",
+          headers: { Accept: "text/html" },
+          signal,
+        });
+        if (!response.ok) throw new Error(`Runner settings returned HTTP ${response.status}.`);
+        // Keep settings markup inert; never insert it into the Actions page.
+        const template = document.createElement("template");
+        template.innerHTML = await response.text();
+        const page = template.content;
+        const repository = page.querySelector(REPOSITORY_META)?.content;
+        const main = page.querySelector("main");
+        if (repository !== state.repository || !main) {
+          throw new Error("GitHub did not return the expected runner settings page.");
+        }
+        rows.push(...readRows(main, repository, url, true));
+        url = nextSettingsPage(main, url);
+      }
+      if (!rows.some(row => row.status)) {
+        throw new Error("No recognized runner statuses on the settings page.");
+      }
+      signal.throwIfAborted();
+      state.source = { ids: indexRows(rows, "ids"), names: indexRows(rows, "names") };
+      scheduleUpdate();
+    } catch (error) {
+      if (!state.controller.signal.aborted) {
+        console.warn("[Github-Utils] Unable to read runner statuses.", error.message);
+      }
+    }
+  }
+
+  function update() {
+    scheduled = false;
+    const repository = getRepository();
+    if (active && active.repository !== repository) {
+      active.controller.abort();
+      active = null;
+      render([], null);
+    }
+    if (!repository) return;
+    const main = document.querySelector("main");
+    const rows = main ? readRows(main, repository, new URL(location.href)) : [];
+    if (rows.length && !active) {
+      active = { repository, controller: new AbortController(), source: null };
+      void loadStatuses(active);
+    }
+    render(rows, active?.source);
+  }
+
+  function scheduleUpdate() {
+    if (!scheduled && (active || getRepository())) {
+      scheduled = true;
+      window.setTimeout(update, 50);
+    }
+  }
+
+  new MutationObserver(scheduleUpdate).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ["href", "content", "data-runner-id", "data-runner-name"],
+  });
+  for (const event of ["turbo:load", "turbo:render", "pjax:end", "soft-nav:end"]) {
+    document.addEventListener(event, scheduleUpdate);
+  }
+  window.addEventListener("popstate", scheduleUpdate);
+  window.navigation?.addEventListener("navigatesuccess", scheduleUpdate);
+  update();
+})();

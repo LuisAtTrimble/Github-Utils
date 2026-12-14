@@ -2,6 +2,13 @@
   color: var(--fgColor-severe, #bc4c00) !important;
 }
 
+.github-utils-runner-status {
+  margin-inline-start: 8px;
+  color: var(--fgColor-muted, #59636e);
+  font-size: 12px;
+  font-weight: 400;
+}
+
 .github-utils-commit-tags {
   display: inline-flex;
   align-items: center;

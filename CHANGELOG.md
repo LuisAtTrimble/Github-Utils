@@ -2,6 +2,15 @@
 
 All versioned changes to Github-Utils are recorded here, newest first.
 
+## [0.4.0] - 2026-12-14
+
+### Added
+
+- Show **Idle**, **Active**, or **Offline** beside matched runners on a
+  repository's **Actions → Runners → Self hosted** tab, using the current
+  GitHub session to read runner settings. Leave rows unchanged when their
+  status cannot be verified.
+
 ## [0.3.5] - 2026-11-12
 
 ### Fixed

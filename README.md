@@ -1,7 +1,7 @@
 # Github-Utils
 
 A small Chrome extension with recent timestamp coloring, commit tag popovers,
-and a repository-label slash command for GitHub pull requests.
+a repository-label slash command, and self-hosted runner status on GitHub.
 
 See [CHANGELOG.md](CHANGELOG.md) for version history and release notes.
 
@@ -66,6 +66,20 @@ load does not mean a commit has no tags. **Retry** reuses successfully loaded ta
 pages and retries the failed request. Leaving the commits page cancels any
 unfinished requests without discarding successfully fetched pages.
 
+## Self-hosted runner status
+
+On a repository's **Actions → Runners → Self hosted** tab, Github-Utils shows
+**Idle**, **Active**, or **Offline** next to runners it can match to the same
+repository's **Settings → Actions → Runners** list. It uses your existing
+GitHub browser session and only reads the settings page; your account must
+already be able to open it.
+
+The extension matches by runner ID when available on both lists, otherwise
+by an exact name that is unique in both lists. A missing, ambiguous, or
+unreadable status leaves the row unchanged. **Offline** is shown only when
+GitHub explicitly reports it. Status is a snapshot from when you open the
+tab; reload the page for a fresh snapshot.
+
 ## Labels slash command
 
 When writing or editing a PR description, comment, or review comment, type `/`
@@ -99,7 +113,8 @@ cached per repository until the page is reloaded. Use **Refresh** to reload it;
 loading failures show **Retry**. Closing the picker cancels unfinished loading.
 
 Only `github.com` is supported. Requests go only to the repository's own GitHub
-commit-list metadata, tags, labels, and native slash-command menu endpoints.
+commit-list metadata, tags, labels, native slash-command menu, and runner
+settings pages.
 A small page-world content script controls GitHub's existing menu; label loading
 and draft insertion remain in the extension's isolated content script. The
 extension collects no data, sends nothing to third parties, and needs no API
@@ -107,3 +122,7 @@ token or extra permissions. It has no toolbar popup or settings page.
 
 After editing the extension, click its **Reload** button in `chrome://extensions`
 and refresh the GitHub page.
+
+To check runner status behavior locally, serve this folder and open
+`tests/runner-status.html` in Chrome. It uses synthetic markup and does not
+contact GitHub or verify the live runner page layout.

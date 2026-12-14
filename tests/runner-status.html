@@ -1,0 +1,159 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="octolytics-dimension-repository_nwo" content="example-owner/example-repository">
+<title>Synthetic self-hosted runner status fixtures</title>
+<main></main>
+<pre id="result">RUNNING</pre>
+<script type="module">
+  const origin = "https://github.com";
+  const repository = "example-owner/example-repository";
+  const listPath = `/${repository}/actions/runners`;
+  const settingsPath = `/${repository}/settings/actions/runners`;
+  const selfHosted = `${listPath}?tab=self-hosted`;
+  const main = document.querySelector("main");
+  const badge = ".github-utils-runner-status";
+  const calls = [];
+  const warnings = [];
+  let location = new URL(listPath, origin);
+  let respond;
+
+  function assert(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+
+  function settings(content, repo = repository) {
+    return new Response(
+      `<html><head><meta name="octolytics-dimension-repository_nwo" content="${repo}"></head>
+      <body><main>${content}</main></body></html>`,
+      { headers: { "Content-Type": "text/html" } },
+    );
+  }
+
+  function sourceRow(name, id, status) {
+    return `<li><a href="${settingsPath}/${id}">${name}</a>${status}</li>`;
+  }
+
+  function row(name, id = "", domId = name) {
+    return `<li id="${domId}" ${id ? `data-runner-id="${id}"` : ""}>
+      <h3 data-runner-name>${name}</h3>
+    </li>`;
+  }
+
+  const wait = () => new Promise(resolve => setTimeout(resolve, 180));
+  async function navigate(path) {
+    location.href = new URL(path, origin).href;
+    document.dispatchEvent(new Event("turbo:load"));
+    await wait();
+  }
+
+  function status(name, expected) {
+    const badges = [...main.querySelectorAll(`#${name} ${badge}`)];
+    assert(
+      expected ? badges.length === 1 && badges[0].textContent === expected : badges.length === 0,
+      `${name}: expected ${expected ?? "no badge"}, got ${badges.map(b => b.textContent)}`,
+    );
+  }
+
+  try {
+    const code = await (await fetch("../runner-status.js")).text();
+    const fetchSettings = async (url, options) => {
+      calls.push({ url: new URL(url), options });
+      assert(url.origin === origin && url.pathname === settingsPath, "Request left settings");
+      assert(options.credentials === "same-origin" && options.redirect === "error", "Unsafe fetch");
+      assert(!options.method || options.method === "GET", "Settings request was not read-only");
+      return respond(url);
+    };
+    new Function("location", "fetch", "console", code)(
+      location,
+      fetchSettings,
+      { warn: (...args) => warnings.push(args.join(" ")) },
+    );
+
+    main.innerHTML = `<ul>
+      <li id="renamed"><a href="${listPath}/101">renamed</a></li>
+      ${row("old-name")}
+      <li id="unique"><strong>fallback</strong><span class="Label">self-hosted</span></li>
+      ${row("offline", "103")}
+      ${row("unknown", "104")}
+      ${row("wrong-id", "999")}
+      ${row("shared")}
+      ${row("shared-id", "106")}
+      ${row("duplicate-target", "108", "duplicate-1")}${row("duplicate-target", "108", "duplicate-2")}
+      ${row("unlisted", "109")}
+      ${row("custom-label", "110")}
+      ${row("conflicting", "111")}
+    </ul>`;
+    respond = url => url.search ? settings(`<ul>
+      ${sourceRow("shared", "107", "")}
+      ${sourceRow("another-106", "106", "")}
+    </ul>`) : settings(`<ul>
+      ${sourceRow("old-name", "101", `<span data-runner-status="idle">Idle</span>`)}
+      ${sourceRow("fallback", "102", `<span role="status">Active</span>`)}
+      ${sourceRow("unknown", "104", `<span data-testid="runner-status">Not Offline</span>`)}
+      ${sourceRow("wrong-id", "105", `<span role="status">Offline</span>`)}
+      ${sourceRow("shared", "106", `<span role="status">Offline</span>`)}
+      ${sourceRow("duplicate-target", "108", `<span role="status">Offline</span>`)}
+      ${sourceRow("custom-label", "110", `<span class="Label">Offline</span>`)}
+      ${sourceRow("conflicting", "111", `<span role="status">Idle</span><span role="status">Offline</span>`)}
+    </ul><table><thead><tr><th>Runner</th><th>Status</th></tr></thead><tbody>
+      <tr data-runner-id="103"><th scope="row">offline</th><td>Offline</td></tr>
+    </tbody></table><nav class="pagination"><a rel="next" href="?page=2">Next</a></nav>`);
+
+    await wait();
+    assert(calls.length === 0, "Fetched settings outside the Self hosted tab");
+    await navigate(selfHosted);
+    assert(calls.length === 2, "Did not load exactly two settings pages");
+    status("renamed", "Idle");
+    status("unique", "Active");
+    status("offline", "Offline");
+    for (const name of ["old-name", "unknown", "wrong-id", "shared", "shared-id",
+      "duplicate-1", "duplicate-2", "unlisted", "custom-label", "conflicting"]) status(name);
+    assert(warnings.length === 0, "Unexpected warning for readable settings");
+
+    main.innerHTML = `<ul>${row("rerendered", "101")}</ul>`;
+    await wait();
+    status("rerendered", "Idle");
+    assert(calls.length === 2, "DOM replacement refetched settings");
+    await navigate(`${listPath}?tab=github-hosted`);
+    status("rerendered");
+    assert(calls.length === 2, "Changing to the GitHub-hosted tab fetched settings");
+
+    respond = () => new Response("", { status: 404 });
+    await navigate(selfHosted);
+    status("rerendered");
+    assert(warnings.at(-1)?.includes("HTTP 404"), "Access failure was not surfaced");
+
+    await navigate(listPath);
+    respond = () => settings(`<ul>${sourceRow("rerendered", "101", "<span role=status>Offline</span>")}</ul>`,
+      "example-owner/other-repository");
+    await navigate(selfHosted);
+    status("rerendered");
+    assert(warnings.at(-1)?.includes("expected runner settings"), "Wrong repository was accepted");
+
+    await navigate(listPath);
+    respond = () => settings(`<ul>${sourceRow("rerendered", "101", "<span role=status>Offline</span>")}</ul>
+      <a rel="next" href="https://example.invalid/runner-settings">Next</a>`);
+    const beforeUnsafeNext = calls.length;
+    await navigate(selfHosted);
+    status("rerendered");
+    assert(calls.length === beforeUnsafeNext + 1, "Followed an off-site pagination link");
+
+    await navigate(listPath);
+    let finish;
+    respond = () => new Promise(resolve => { finish = resolve; });
+    await navigate(selfHosted);
+    const pending = calls.at(-1).options.signal;
+    await navigate(listPath);
+    assert(pending.aborted, "Navigation away did not cancel the request");
+    respond = () => settings(`<ul>${sourceRow("rerendered", "101",
+      '<span><svg class="octicon-dot-fill"></svg>Active</span>')}</ul>`);
+    await navigate(selfHosted);
+    finish(settings(`<ul>${sourceRow("rerendered", "101", "<span role=status>Offline</span>")}</ul>`));
+    await wait();
+    status("rerendered", "Active");
+    document.querySelector("#result").textContent = "PASS: synthetic runner status fixtures";
+  } catch (error) {
+    document.querySelector("#result").textContent = `FAIL: ${error.message}`;
+    console.error(error);
+  }
+</script>
