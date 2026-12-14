@@ -2,6 +2,13 @@
 
 All versioned changes to Github-Utils are recorded here, newest first.
 
+## [0.4.1] - 2026-12-14
+
+### Fixed
+
+- Read runner names from GitHub's shared-runner list and recognize repository
+  Settings pages that identify the repository through the selected Settings tab.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

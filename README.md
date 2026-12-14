@@ -70,7 +70,8 @@ unfinished requests without discarding successfully fetched pages.
 
 On a repository's **Actions → Runners → Self hosted** tab, Github-Utils shows
 **Idle**, **Active**, or **Offline** next to runners it can match to the same
-repository's **Settings → Actions → Runners** list. It uses your existing
+repository's **Settings → Actions → Runners** list, including organization
+runners shared with the repository. It uses your existing
 GitHub browser session and only reads the settings page; your account must
 already be able to open it.
 

@@ -4,6 +4,9 @@
   const REPOSITORY_META = 'meta[name="octolytics-dimension-repository_nwo"]';
   const ROW = '[data-testid="runner-row"], .Box-row, tr, [role="row"], li, [role="listitem"]';
   const NAME = '[data-runner-name], [data-testid="runner-name"]';
+  const LIST_TITLE = "[data-listview-item-title-container]";
+  const SETTINGS_NAME = ".h4 > .d-flex.flex-wrap > .css-truncate-target";
+  const LABEL = '.Label, [data-component="Label"], [data-testid="runner-label"]';
   const PRIMARY_TEXT = 'h3, h4, th[scope="row"], [role="rowheader"], strong, .text-bold, .ListItem-title';
   const STATUS = '[data-runner-status], [data-testid="runner-status"], [role="status"]';
   const BADGE = "github-utils-runner-status";
@@ -59,13 +62,27 @@
         'span:has(> svg.octicon-dot-fill, > svg.octicon-circle-slash), ' +
         'div:has(> svg.octicon-dot-fill, > svg.octicon-circle-slash)',
       )
-        .filter(field => !field.closest('.Label, a, button, [role="menu"]') &&
+        .filter(field => !field.closest(`${LABEL}, a, button, [role="menu"]`) &&
           STATUSES.has(getText(field).toLowerCase())));
     }
     const values = new Set(fields.map(field => STATUSES.get(
       (field.getAttribute("data-runner-status") ?? getText(field)).trim().toLowerCase(),
     )));
     return values.size === 1 ? values.values().next().value : undefined;
+  }
+
+  function getNativeNames(row, settings) {
+    if (settings) {
+      return row.matches("li.Box-row")
+        ? elementsIn(row, SETTINGS_NAME).filter(element => !element.closest(LABEL))
+        : [];
+    }
+    if (!row.matches("ul[data-listview-component] > li")) return [];
+    // The metadata distinguishes individual self-hosted runners from scale sets.
+    const selfHosted = [...row.children].some(child =>
+      !child.matches(LIST_TITLE) && /\s\u00b7 Self-hosted$/i.test(getText(child)),
+    );
+    return selfHosted ? elementsIn(row, `${LIST_TITLE} > h5 > span:not(.${BADGE})`) : [];
   }
 
   function readRows(main, repository, pageUrl, settings = false) {
@@ -90,12 +107,14 @@
       });
 
       const explicitNames = elementsIn(row, NAME);
-      const runnerLabel = elementsIn(row, '.Label, [data-testid="runner-label"]')
+      const nativeNames = getNativeNames(row, settings);
+      const runnerLabel = elementsIn(row, LABEL)
         .some(label => getText(label) === "self-hosted");
-      if (!ids.size && !explicitNames.length && !runnerLabel) continue;
+      if (!ids.size && !explicitNames.length && !nativeNames.length && !runnerLabel) continue;
 
       const nameFields = explicitNames.length ? explicitNames
         : details.length ? details
+        : nativeNames.length ? nativeNames
         : elementsIn(row, PRIMARY_TEXT).filter(element => !element.closest(STATUS));
       const names = new Map();
       for (const element of nameFields) {
@@ -167,7 +186,7 @@
 
   function nextSettingsPage(main, url) {
     const links = main.querySelectorAll(
-      'a[rel~="next"][href], .pagination a[href], nav[aria-label="Pagination"] a[href]',
+      'a[rel~="next"][href], .pagination a[href], .paginate-container a[href], nav[aria-label="Pagination"] a[href]',
     );
     const next = new Set();
     for (const link of links) {
@@ -184,6 +203,21 @@
     if (next.size > 1) throw new Error("Ambiguous runner settings pagination.");
     const href = next.values().next().value;
     return href ? new URL(href) : null;
+  }
+
+  function isRepositorySettings(page, repository, url) {
+    const expected = repository.toLowerCase();
+    const meta = page.querySelector(REPOSITORY_META)?.content;
+    if (meta) return meta.toLowerCase() === expected;
+
+    // Repository settings can omit the repository metadata; check the selected Settings tab.
+    return [...page.querySelectorAll('header nav a[data-tab-item][aria-current="page"][href]')]
+      .some(link => {
+        const href = link.getAttribute("href");
+        if (!URL.canParse(href, url)) return false;
+        const target = new URL(href, url);
+        return target.origin === url.origin && target.pathname.toLowerCase() === `/${expected}/settings`;
+      });
   }
 
   async function loadStatuses(state) {
@@ -207,12 +241,11 @@
         const template = document.createElement("template");
         template.innerHTML = await response.text();
         const page = template.content;
-        const repository = page.querySelector(REPOSITORY_META)?.content;
         const main = page.querySelector("main");
-        if (repository !== state.repository || !main) {
+        if (!main || !isRepositorySettings(page, state.repository, url)) {
           throw new Error("GitHub did not return the expected runner settings page.");
         }
-        rows.push(...readRows(main, repository, url, true));
+        rows.push(...readRows(main, state.repository, url, true));
         url = nextSettingsPage(main, url);
       }
       if (!rows.some(row => row.status)) {

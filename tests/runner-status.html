@@ -151,6 +151,50 @@
     finish(settings(`<ul>${sourceRow("rerendered", "101", "<span role=status>Offline</span>")}</ul>`));
     await wait();
     status("rerendered", "Active");
+
+    await navigate(listPath);
+    main.innerHTML = `<ul data-listview-component>
+      <li id="organization-runner">
+        <div data-listview-item-title-container>
+          <h5><span>organization-runner</span></h5>
+          <span data-component="Label">Organization</span>
+          <span data-component="Label">self-hosted</span>
+        </div>
+        <div>Linux &middot; x64 &middot; Self-hosted</div>
+      </li>
+      <li id="scale-set">
+        <div data-listview-item-title-container><h5><span>scale-set</span></h5></div>
+        <div>Runner scale set</div>
+      </li>
+    </ul>`;
+    function nativeSettings(repo) {
+      return new Response(`<header><nav>
+        <a data-tab-item aria-current="page" href="/${repo}/settings">Settings</a>
+      </nav></header><main><ul>
+        ${["organization-runner", "scale-set"].map(name => `<li class="Box-row">
+          <span><div class="h4"><div class="d-flex flex-wrap">
+            <div class="css-truncate-target">${name}</div>
+            <span class="Label css-truncate-target">self-hosted</span>
+            <span class="Label css-truncate-target">Linux</span>
+          </div></div></span>
+          <span><div><svg class="octicon octicon-dot-fill"></svg><span>Idle</span></div></span>
+        </li>`).join("")}
+      </ul></main>`);
+    }
+
+    respond = () => nativeSettings("example-owner/other-repository");
+    await navigate(selfHosted);
+    status("organization-runner");
+    assert(warnings.at(-1)?.includes("expected runner settings"), "Wrong Settings tab was accepted");
+    await navigate(listPath);
+    respond = () => nativeSettings(repository);
+    await navigate(selfHosted);
+    status("organization-runner", "Idle");
+    status("scale-set");
+    main.querySelector("h5").append(document.createComment("Unrelated mutation"));
+    await wait();
+    status("organization-runner", "Idle");
+
     document.querySelector("#result").textContent = "PASS: synthetic runner status fixtures";
   } catch (error) {
     document.querySelector("#result").textContent = `FAIL: ${error.message}`;
