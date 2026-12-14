@@ -68,13 +68,13 @@ unfinished requests without discarding successfully fetched pages.
 
 ## Self-hosted runner status
 
-On a repository's **Actions → Runners → Self hosted** tab, Github-Utils shows
-**Idle**, **Active**, or **Offline** next to runners it can match to the same
-repository's **Settings → Actions → Runners** list, including organization
-runners shared with the repository. A green, amber, or gray dot matches the
-status colors in GitHub Settings. The extension uses your existing
-GitHub browser session and only reads the settings page; your account must
-already be able to open it.
+On a repository's **Actions → Runners → Self hosted** tab, Github-Utils adds
+an **Idle**, **Active**, or **Offline** pill after the runner's labels when it
+can match the runner to the same repository's **Settings → Actions → Runners**
+list, including organization runners shared with the repository. A green,
+amber, or gray dot matches the status colors in GitHub Settings. The extension
+uses your existing GitHub browser session and only reads the settings page;
+your account must already be able to open it.
 
 The extension matches by runner ID when available on both lists, otherwise
 by an exact name that is unique in both lists. A missing, ambiguous, or

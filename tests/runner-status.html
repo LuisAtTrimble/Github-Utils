@@ -204,9 +204,22 @@
     await navigate(selfHosted);
     status("organization-runner", "Idle");
     status("scale-set");
-    main.querySelector("h5").append(document.createComment("Unrelated mutation"));
+    const title = main.querySelector("#organization-runner [data-listview-item-title-container]");
+    const pill = title.querySelector(badge);
+    assert(pill === title.lastElementChild && pill.previousElementSibling.matches('[data-component="Label"]'),
+      "Status pill is not after the native labels");
+    const style = getComputedStyle(pill);
+    assert(style.borderTopStyle === "solid" && parseFloat(style.borderTopLeftRadius) >= 10 &&
+      style.minHeight === "20px" && style.marginInlineStart === "0px",
+      "Status pill does not match the native label shape and spacing");
+    const newLabel = document.createElement("span");
+    newLabel.dataset.component = "Label";
+    newLabel.textContent = "example-label";
+    title.append(newLabel);
     await wait();
     status("organization-runner", "Idle");
+    assert(title.lastElementChild === pill && pill.previousElementSibling === newLabel,
+      "Status pill did not stay after labels added during a rerender");
 
     await navigate(listPath);
     const repoMeta = document.querySelector('meta[name="octolytics-dimension-repository_nwo"]');

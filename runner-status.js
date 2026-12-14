@@ -177,11 +177,17 @@
         if (!status) continue;
 
         const name = row.names.values().next().value;
+        const title = name.closest(LIST_TITLE);
         const inside = name.matches("h3, h4, th, td, [role='rowheader']");
-        let badge = inside ? name.lastElementChild : name.nextElementSibling;
+        let badge = title ? title.querySelector(`:scope > .${BADGE}`)
+          : inside ? name.lastElementChild : name.nextElementSibling;
         if (!badge?.classList.contains(BADGE)) {
           badge = document.createElement("span");
           badge.className = BADGE;
+        }
+        if (title) {
+          if (title.lastElementChild !== badge) title.append(badge);
+        } else if (!badge.parentElement) {
           if (inside) name.append(badge);
           else name.after(badge);
         }

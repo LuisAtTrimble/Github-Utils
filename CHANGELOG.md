@@ -2,6 +2,12 @@
 
 All versioned changes to Github-Utils are recorded here, newest first.
 
+## [0.4.4] - 2026-12-14
+
+### Changed
+
+- Show each runner's status as a pill with a colored dot after its GitHub labels.
+
 ## [0.4.3] - 2026-12-14
 
 ### Fixed
