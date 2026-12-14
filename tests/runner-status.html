@@ -208,6 +208,29 @@
     await wait();
     status("organization-runner", "Idle");
 
+    await navigate(listPath);
+    const repoMeta = document.querySelector('meta[name="octolytics-dimension-repository_nwo"]');
+    repoMeta.content = "example-owner/previous-repository";
+    main.insertAdjacentHTML("beforebegin", `<header><nav>
+      <a data-tab-item="actions" href="https://example.invalid/${repository}/actions">Actions</a>
+    </nav></header>`);
+    const actionsLink = document.querySelector('header a[data-tab-item="actions"]');
+    const beforeNavUpdate = calls.length;
+    await navigate(selfHosted);
+    actionsLink.setAttribute("aria-current", "page");
+    await wait();
+    status("organization-runner");
+    assert(calls.length === beforeNavUpdate, "Trusted an off-origin Actions tab");
+
+    actionsLink.href = `${origin}/${repository}/actions`;
+    await wait();
+    status("organization-runner", "Idle");
+    assert(calls.length === beforeNavUpdate + 1, "Did not load settings when the matching Actions tab appeared");
+    await navigate(listPath);
+    repoMeta.remove();
+    await navigate(selfHosted);
+    status("organization-runner", "Idle");
+
     document.querySelector("#result").textContent = "PASS: synthetic runner status fixtures";
   } catch (error) {
     document.querySelector("#result").textContent = `FAIL: ${error.message}`;

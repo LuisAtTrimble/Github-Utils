@@ -19,16 +19,26 @@
   let scheduled = false;
 
   function getRepository() {
-    const repository = document.querySelector(REPOSITORY_META)?.content;
+    if (location.origin !== "https://github.com") return null;
     const tabs = new URLSearchParams(location.search).getAll("tab");
-    return repository &&
-      /^[\w.-]+\/[\w.-]+$/.test(repository) &&
-      location.origin === "https://github.com" &&
-      location.pathname.replace(/\/$/, "").toLowerCase() ===
-        `/${repository}/actions/runners`.toLowerCase() &&
-      tabs.length === 1 && tabs[0] === "self-hosted"
-      ? repository
-      : null;
+    if (tabs.length !== 1 || tabs[0] !== "self-hosted") return null;
+    const repository = /^\/([\w.-]+\/[\w.-]+)\/actions\/runners\/?$/i
+      .exec(location.pathname)?.[1];
+    if (!repository) return null;
+
+    const expected = repository.toLowerCase();
+    const meta = document.querySelector(REPOSITORY_META)?.content;
+    if (meta?.toLowerCase() === expected) return repository;
+
+    // In-page navigation can update the repository header before the document head.
+    const actions = document.querySelector(
+      'header nav a[data-tab-item="actions"][aria-current="page"][href]',
+    );
+    const href = actions?.getAttribute("href");
+    if (!href || !URL.canParse(href, location.href)) return null;
+    const url = new URL(href, location.href);
+    return url.origin === location.origin && url.pathname.toLowerCase() === `/${expected}/actions`
+      ? repository : null;
   }
 
   function elementsIn(row, selector) {
@@ -293,9 +303,9 @@
     subtree: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ["href", "content", "data-runner-id", "data-runner-name"],
+    attributeFilter: ["href", "content", "aria-current", "data-runner-id", "data-runner-name"],
   });
-  for (const event of ["turbo:load", "turbo:render", "pjax:end", "soft-nav:end"]) {
+  for (const event of ["turbo:load", "turbo:render", "turbo:frame-load", "pjax:end", "soft-nav:end"]) {
     document.addEventListener(event, scheduleUpdate);
   }
   window.addEventListener("popstate", scheduleUpdate);

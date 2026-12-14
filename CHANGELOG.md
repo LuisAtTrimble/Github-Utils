@@ -2,6 +2,13 @@
 
 All versioned changes to Github-Utils are recorded here, newest first.
 
+## [0.4.3] - 2026-12-14
+
+### Fixed
+
+- Keep runner statuses working after GitHub's in-page navigation when the
+  repository metadata is missing or still points at the previous repository.
+
 ## [0.4.2] - 2026-12-14
 
 ### Changed
