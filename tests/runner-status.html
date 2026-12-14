@@ -216,7 +216,8 @@
     respond = () => new Promise(resolve => { finishNativeSettings = resolve; });
     await navigate(selfHosted);
     const title = main.querySelector("#organization-runner [data-listview-item-title-container]");
-    const placeholder = title.querySelector(`${badge}[data-status="loading"]`);
+    const loadingBadge = `${badge}[data-status="loading"]`;
+    const placeholder = title.querySelector(loadingBadge);
     assert(placeholder && placeholder === title.lastElementChild &&
       placeholder.getAttribute("aria-label") === "Loading runner status" && !placeholder.textContent,
       "Expected an accessible dot-only placeholder after the native labels");
@@ -229,9 +230,24 @@
       assert(animation, "Loading dot does not animate");
       animation.pause();
       for (const [time, color] of [[0, "rgb(89, 99, 110)"], [500, "rgb(26, 127, 55)"], [1500, "rgb(154, 103, 0)"]]) {
-        animation.currentTime = time;
+        animation.currentTime = 2000 + time + animation.effect.getTiming().delay;
         assert(dot().backgroundColor === color, `Loading dot has the wrong color at ${time}ms`);
       }
+    }
+    // Simulate GitHub hydrating the list and replacing its initial markup.
+    const initialAnimation = placeholder.getAnimations({ subtree: true })[0];
+    const initialDelay = initialAnimation?.effect.getTiming().delay;
+    const hydratedTitle = title.cloneNode(true);
+    hydratedTitle.querySelector(loadingBadge).remove();
+    title.replaceWith(hydratedTitle);
+    await Promise.resolve();
+    await Promise.resolve();
+    const hydratedPlaceholder = hydratedTitle.querySelector(loadingBadge);
+    assert(hydratedPlaceholder, "Loading pill was missing after hydration's mutation checkpoint");
+    if (initialAnimation) {
+      const animation = hydratedPlaceholder.getAnimations({ subtree: true })[0];
+      assert(animation?.effect.getTiming().delay <= initialDelay - 50,
+        "Hydration restarted the loading dot");
     }
     status("scale-set");
     respond = () => nativeSettings(repository);
@@ -239,10 +255,10 @@
     await wait();
     status("organization-runner", "Idle");
     status("scale-set");
-    const pill = title.querySelector(badge);
+    const pill = hydratedTitle.querySelector(badge);
     assert(!pill.hasAttribute("aria-label") && getComputedStyle(pill, "::before").animationName === "none",
       "Resolved status kept the loading label or animation");
-    assert(pill === title.lastElementChild && pill.previousElementSibling.matches('[data-component="Label"]'),
+    assert(pill === hydratedTitle.lastElementChild && pill.previousElementSibling.matches('[data-component="Label"]'),
       "Status pill is not after the native labels");
     const style = getComputedStyle(pill);
     assert(style.borderTopStyle === "solid" && parseFloat(style.borderTopLeftRadius) >= 10 &&
@@ -251,10 +267,10 @@
     const newLabel = document.createElement("span");
     newLabel.dataset.component = "Label";
     newLabel.textContent = "example-label";
-    title.append(newLabel);
+    hydratedTitle.append(newLabel);
     await wait();
     status("organization-runner", "Idle");
-    assert(title.lastElementChild === pill && pill.previousElementSibling === newLabel,
+    assert(hydratedTitle.lastElementChild === pill && pill.previousElementSibling === newLabel,
       "Status pill did not stay after labels added during a rerender");
 
     await navigate(listPath);

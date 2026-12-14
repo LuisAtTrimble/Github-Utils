@@ -183,13 +183,14 @@
 
   function render(rows, state) {
     const keep = new Set();
-    if (state?.source || state?.statusesPending) {
+    const loading = state?.loadingSince !== undefined;
+    if (state?.source || loading) {
       const visible = state.source && { ids: indexRows(rows, "ids"), names: indexRows(rows, "names") };
+      const loadingDelay = loading ? `${state.loadingSince - performance.now()}ms` : null;
       for (const row of rows) {
         if (row.names.size !== 1) continue;
         const match = visible && matchRunner(row, visible, state.source);
         const status = match?.status;
-        const loading = !status && state.statusesPending;
         if (!status && !loading) continue;
 
         const name = row.names.values().next().value;
@@ -211,24 +212,29 @@
           badge.href = url;
           badge.setAttribute("aria-label", "Active: View workflow job");
         }
-        if (title) {
-          if (title.lastElementChild !== badge) title.append(badge);
-        } else if (!badge.parentElement) {
-          if (inside) name.append(badge);
-          else name.after(badge);
-        }
         const text = status ?? "";
         if (badge.textContent !== text) badge.textContent = text;
         const statusKey = status?.toLowerCase() ?? "loading";
         if (badge.dataset.status !== statusKey) {
           badge.dataset.status = statusKey;
-          if (loading) {
+          if (!status) {
+            badge.style.setProperty("--github-utils-runner-loading-delay", loadingDelay);
             badge.setAttribute("role", "img");
             badge.setAttribute("aria-label", "Loading runner status");
           } else {
+            badge.style.removeProperty("--github-utils-runner-loading-delay");
             badge.removeAttribute("role");
             if (!url) badge.removeAttribute("aria-label");
           }
+        }
+        if (title) {
+          if (title.lastElementChild !== badge) {
+            if (badge.parentElement === title && title.moveBefore) title.moveBefore(badge, null);
+            else title.append(badge);
+          }
+        } else if (!badge.parentElement) {
+          if (inside) name.append(badge);
+          else name.after(badge);
         }
         keep.add(badge);
       }
@@ -345,8 +351,8 @@
         console.warn("[Github-Utils] Unable to read runner statuses.", error.message);
       }
     } finally {
-      state.statusesPending = false;
       if (!state.controller.signal.aborted) scheduleUpdate();
+      state.loadingSince = undefined;
     }
   }
 
@@ -362,7 +368,7 @@
     const main = document.querySelector("main");
     const rows = main ? readRows(main, repository, new URL(location.href)) : [];
     if (rows.length && !active) {
-      active = { repository, controller: new AbortController(), source: null, statusesPending: true };
+      active = { repository, controller: new AbortController(), source: null, loadingSince: performance.now() };
       void loadStatuses(active);
     }
     if (active && !active.jobsRequested) {
@@ -375,7 +381,9 @@
   function scheduleUpdate() {
     if (!scheduled && (active || getRepository())) {
       scheduled = true;
-      window.setTimeout(update, 50);
+      // Restore loading pills before paint if GitHub replaces the initial runner markup.
+      if (active?.loadingSince !== undefined) queueMicrotask(update);
+      else window.setTimeout(update, 50);
     }
   }
 

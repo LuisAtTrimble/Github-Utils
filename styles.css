@@ -55,7 +55,8 @@ a.github-utils-runner-status:hover {
 
 @media (prefers-reduced-motion: no-preference) {
   .github-utils-runner-status[data-status="loading"]::before {
-    animation: github-utils-runner-status-loading 2s ease-in-out infinite;
+    animation: github-utils-runner-status-loading 2s ease-in-out
+      var(--github-utils-runner-loading-delay, 0s) infinite;
   }
 }
 

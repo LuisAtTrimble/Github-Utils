@@ -2,6 +2,13 @@
 
 All versioned changes to Github-Utils are recorded here, newest first.
 
+## [0.5.3] - 2026-12-14
+
+### Fixed
+
+- Keep loading dots from blinking or restarting when GitHub redraws the runner
+  list after a reload.
+
 ## [0.5.2] - 2026-12-14
 
 ### Added
